@@ -7,14 +7,14 @@ plugins {
 
 android {
     namespace 'io.github.gustavlindberg99.files'
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId "io.github.gustavlindberg99.files"
         minSdk 26
-        targetSdk 36
-        versionCode 11
-        versionName "1.1.7"
+        targetSdk 37
+        versionCode 12
+        versionName "1.1.8"
     }
 
     buildTypes {
@@ -24,12 +24,12 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
     }
     kotlin {
         compilerOptions {
-            jvmTarget = JvmTarget.JVM_1_8
+            jvmTarget = JvmTarget.JVM_11
         }
     }
     buildFeatures {
@@ -57,4 +57,9 @@ dependencies {
     implementation libs.xz    //So that commons.compress works for 7Z format, see https://commons.apache.org/proper/commons-compress/limitations.html
     implementation libs.commons.validator
     implementation libs.androidtimer
+    implementation libs.androidsuspendutils
+    testImplementation libs.junit
+    testImplementation libs.junitparams
+    testImplementation libs.kotlinx.coroutines.test
+    testImplementation libs.kotlin.test
 }

@@ -149,4 +149,5 @@
     <string name="fileDoesNotExist">The file \'%s\' does not exist.</string>
     <string name="cannotSelectDirectory">You must select a file, not a directory.</string>
     <string name="targetMustBeOnSameDrive">The target of a shortcut must be on the same SD card as the shortcut itself.</string>
+    <string name="failedToOpen">Failed to open this file.</string>
 </resources>

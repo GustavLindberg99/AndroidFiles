@@ -1,41 +1,28 @@
-package io.github.gustavlindberg99.files.filesystem
+package io.github.gustavlindberg99.files.file
 
 import android.graphics.drawable.Drawable
 import com.github.vincentrussell.ini.Ini
+import io.github.gustavlindberg99.files.filesystem.FileSystem
 import io.github.gustavlindberg99.files.preferences.Icon
-import java.io.File
-import java.io.FileInputStream
+import io.github.gustavlindberg99.files.utils.writeIniFile
 import java.io.IOException
 
 /**
  * Represents a desktop.ini file.
  *
- * @param _ini  The parsed contents of this file.
- * @param file  The File object corresponding to this file.
+ * @param fileSystem    The file system that this directory is in.
+ * @param relativePath  The path of this directory relative to the root of the file system.
+ *
+ * @throws IOException if this file isn't a valid ini file (based only on the contents, not the file name).
  */
-class DesktopIniFile private constructor(private val _ini: Ini, file: File): GeneralFile(file) {
-    companion object {
-        /**
-         * Gets the DesktopIniFile object at the given path.
-         *
-         * @param path  The path of the file.
-         *
-         * @return The desktop.ini at the given path, or null if the path doesn't exist or isn't a desktop.ini file.
-         */
-        public fun fromPath(path: String): DesktopIniFile? {
-            val file = File(path)
-            if (!file.exists() || file.name.lowercase() != "desktop.ini") {
-                return null
-            }
-            val ini = Ini()
-            try {
-                ini.load(FileInputStream(path))
-            }
-            catch (_: IOException) {
-                return null
-            }
-            return DesktopIniFile(ini, file)
-        }
+class DesktopIniFile(
+    fileSystem: FileSystem,
+    relativePath: String
+) : GeneralFile(fileSystem, relativePath) {
+    private val _ini = Ini()
+
+    init {
+        fileSystem.inputStreamFromPath(relativePath).use { this._ini.load(it) }
     }
 
     /**
@@ -60,7 +47,7 @@ class DesktopIniFile private constructor(private val _ini: Ini, file: File): Gen
      */
     public fun setParentDirIconPath(icon: Icon) {
         val contents = this._ini.sections.toList()
-            .associateBy({it}, {this._ini.getSection(it).toMutableMap()}).toMutableMap()
+            .associateBy({ it }, { this._ini.getSection(it).toMutableMap() }).toMutableMap()
         if (".ShellClassInfo" !in contents) {
             contents[".ShellClassInfo"] = mutableMapOf()
         }

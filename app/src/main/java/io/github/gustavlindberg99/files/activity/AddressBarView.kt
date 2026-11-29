@@ -13,7 +13,9 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Folder
+import io.github.gustavlindberg99.files.file.Folder
+import androidx.core.view.isVisible
+import io.github.gustavlindberg99.files.file.FileOrFolder
 
 /**
  * A view containing the address bar.
@@ -22,21 +24,21 @@ import io.github.gustavlindberg99.files.filesystem.Folder
  * @param attrSet       Not used by this class, passed directly to the FrameLayout constructor.
  * @param defStyleAttr  Not used by this class, passed directly to the FrameLayout constructor.
  */
-class AddressBarView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int):
+class AddressBarView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int) :
     FrameLayout(context, attrSet, defStyleAttr) {
-    private val _buttonBar: LinearLayout by lazy {this.findViewById(R.id.AddressBarView_buttonBar)}
-    private val _collapsedParents: TextView by lazy {this.findViewById(R.id.AddressBarView_collapsedParents)}
-    private val _parentFolderButton: Button by lazy {this.findViewById(R.id.AddressBarView_parentFolderButton)}
-    private val _slash: TextView by lazy {this.findViewById(R.id.AddressBarView_slash)}
-    private val _currentFolderButton: Button by lazy {this.findViewById(R.id.AddressBarView_currentFolderButton)}
-    private val _editPath: EditText by lazy {this.findViewById(R.id.AddressBarView_editPath)}
+    private val _buttonBar: LinearLayout by lazy { this.findViewById(R.id.AddressBarView_buttonBar) }
+    private val _collapsedParents: TextView by lazy { this.findViewById(R.id.AddressBarView_collapsedParents) }
+    private val _parentFolderButton: Button by lazy { this.findViewById(R.id.AddressBarView_parentFolderButton) }
+    private val _slash: TextView by lazy { this.findViewById(R.id.AddressBarView_slash) }
+    private val _currentFolderButton: Button by lazy { this.findViewById(R.id.AddressBarView_currentFolderButton) }
+    private val _editPath: EditText by lazy { this.findViewById(R.id.AddressBarView_editPath) }
 
-    private val _navButton: ImageButton by lazy {this.findViewById(R.id.AddressBarView_navButton)}
-    private val _menuButton: ImageButton by lazy {this.findViewById(R.id.AddressBarView_menuButton)}
-    private val _settingsButton: ImageButton by lazy {this.findViewById(R.id.AddressBarView_settingsButton)}
+    private val _navButton: ImageButton by lazy { this.findViewById(R.id.AddressBarView_navButton) }
+    private val _menuButton: ImageButton by lazy { this.findViewById(R.id.AddressBarView_menuButton) }
+    private val _settingsButton: ImageButton by lazy { this.findViewById(R.id.AddressBarView_settingsButton) }
 
-    public constructor(context: Context): this(context, null, 0)
-    public constructor(context: Context, attrSet: AttributeSet?): this(context, attrSet, 0)
+    public constructor(context: Context) : this(context, null, 0)
+    public constructor(context: Context, attrSet: AttributeSet?) : this(context, attrSet, 0)
 
     init {
         View.inflate(context, R.layout.view_address_bar, this)
@@ -49,7 +51,7 @@ class AddressBarView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int
             this._menuButton.showContextMenu(this._menuButton.x, this._menuButton.y)
         }
 
-        this._parentFolderButton.setOnDragListener {_, event ->
+        this._parentFolderButton.setOnDragListener { _, event ->
             if (event.action == DragEvent.ACTION_DROP) {
                 this._parentFolderButton.showContextMenu(event.x, event.y)
             }
@@ -66,7 +68,7 @@ class AddressBarView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int
      * True if the text input is currently visible, false if the buttons are currently visible.
      */
     public var editing: Boolean
-        get() = this._editPath.visibility == View.VISIBLE
+        get() = this._editPath.isVisible
         set(value) {
             if (value) {
                 this._buttonBar.visibility = View.GONE
@@ -109,9 +111,9 @@ class AddressBarView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int
      * @param callback  The callback that will be run. The parameter that will be passed is selected folder, or null if the selected folder doesn't exist or is not a folder.
      */
     public fun setOnSelectedFolderChangedListener(callback: (Folder?) -> Unit) {
-        this._editPath.setOnKeyListener {_, keyCode: Int, event: KeyEvent ->
+        this._editPath.setOnKeyListener { _, keyCode: Int, event: KeyEvent ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
-                val folder = Folder.fromPath(this._editPath.text.toString().trim())
+                val folder = FileOrFolder.fromPath(this._editPath.text.toString().trim()) as? Folder
                 callback(folder)
                 return@setOnKeyListener true
             }

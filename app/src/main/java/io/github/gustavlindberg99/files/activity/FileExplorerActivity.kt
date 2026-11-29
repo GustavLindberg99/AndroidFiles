@@ -1,8 +1,7 @@
 package io.github.gustavlindberg99.files.activity
 
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.content.ClipData
-import android.content.DialogInterface
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
@@ -23,20 +22,28 @@ import androidx.core.view.GravityCompat
 import androidx.core.view.allViews
 import androidx.core.view.setPadding
 import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.lifecycleScope
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.github.gustavlindberg99.androidsuspendutils.launch
+import com.github.gustavlindberg99.androidsuspendutils.showAsync
+import com.github.gustavlindberg99.androidsuspendutils.withContext
 import com.github.gustavlindberg99.androidtimer.Timer
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Drive
-import io.github.gustavlindberg99.files.filesystem.FileOrFolder
-import io.github.gustavlindberg99.files.filesystem.Folder
-import io.github.gustavlindberg99.files.filesystem.GeneralFile
-import io.github.gustavlindberg99.files.filesystem.LnkFile
-import io.github.gustavlindberg99.files.filesystem.ThisPhoneFolder
+import io.github.gustavlindberg99.files.file.Drive
+import io.github.gustavlindberg99.files.file.FileOrFolder
+import io.github.gustavlindberg99.files.file.Folder
+import io.github.gustavlindberg99.files.file.GeneralFile
+import io.github.gustavlindberg99.files.file.LnkFile
+import io.github.gustavlindberg99.files.file.ThisPhoneFolder
 import io.github.gustavlindberg99.files.preferences.Preferences
 import io.github.gustavlindberg99.files.preferences.StoragePermissionsRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import org.apache.commons.validator.routines.UrlValidator
 import java.io.File
-import kotlin.concurrent.thread
+import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val SAVED_HISTORY = "history"
 
@@ -55,10 +62,11 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
     private val _scrollView: ScrollView by lazy { this.findViewById(R.id.FileExplorerActivity_scrollView) }
     private val _loadingText: TextView by lazy { this.findViewById(R.id.FileExplorerActivity_loadingText) }
     private val _emptyFolderText: TextView by lazy { this.findViewById(R.id.FileExplorerActivity_emptyFolderText) }
+    private val _errorText: TextView by lazy { this.findViewById(R.id.FileExplorerActivity_errorText) }
 
     private val _hiddenFileViews = mutableListOf<FileView>()
     private var _longClickedView: FileView? = null
-    private var _currentlyLoadingId: Any? = null
+    private var _job: Job? = null
 
     private lateinit var _storagePermissionsRequest: StoragePermissionsRequest
     private lateinit var _refreshLauncher: ActivityResultLauncher<Intent>
@@ -80,7 +88,7 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
         val savedHistory = savedInstanceState?.getStringArrayList(SAVED_HISTORY)
         if (savedHistory != null) {
             this._history.clear()
-            this._history.addAll(savedHistory.mapNotNull { Folder.fromPath(it) })
+            this._history.addAll(savedHistory.mapNotNull { FileOrFolder.fromPath(it) as? Folder })
         }
 
         this._addressBar.setOnSelectedFolderChangedListener { folder: Folder? ->
@@ -139,11 +147,11 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
 
         this.updatePinnedFolders()
 
-        //If no folder is open yet, try opening the external storage folder
+        // If no folder is open yet, try opening the external storage folder
         if (this._history.isEmpty()) {
             this._storagePermissionsRequest.requestPermissions()
         }
-        //Otherwise refresh the current folder (otherwise it will just show "Loading...")
+        // Otherwise refresh the current folder (otherwise it will just show "Loading...")
         else {
             this.refresh()
         }
@@ -200,7 +208,7 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
             this.refresh()
         }
         else {
-            //Default implementation of handleOnBackPressed() in the simplest case (which is always the case here), see https://stackoverflow.com/a/34950074/4284627
+            // Default implementation of handleOnBackPressed() in the simplest case (which is always the case here), see https://stackoverflow.com/a/34950074/4284627
             this.finishAfterTransition()
         }
     }
@@ -278,54 +286,58 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
      */
     public fun refresh() {
         val unrefreshedFolder = this.currentFolder()
-        val folder = Folder.fromPath(unrefreshedFolder.absolutePath()) ?: unrefreshedFolder
+        val folder = FileOrFolder.fromPath(unrefreshedFolder.absolutePath()) as? Folder
+            ?: unrefreshedFolder
 
-        //Set the address bar path
+        // Set the address bar path
         this._addressBar.setSelectedFolder(folder)
 
-        var finished = false
-        thread {
-            //Set the currently loading ID to an object that's unique for this scope (it doesn't matter what it is, only its memory address matters)
-            this._currentlyLoadingId = folder
+        this._job?.cancel()
+        this._job = this.lifecycleScope.launch {
+            // List the files and create the views on a separate thread because this might be slow
+            val viewsToAdd = try {
+                this.viewsInFolder(folder)
+            }
+            catch (_: IOException) {
+                null
+            }
 
-            //List the files and create the views on a separate thread because this might be slow
-            val viewsToAdd = this.viewsInFolder(folder)
-            finished = true
+            // Remove all views except the two first ones which are the empty folder and error views
+            this._fileList.removeViews(2, this.fileViews().size)
 
-            //When finished, do all the UI stuff on the UI thread
-            this.runOnUiThread {
-                //If another folder has already been opened while this one was loading, don't do anything
-                if (this._currentlyLoadingId === folder) {
-                    this._currentlyLoadingId = null
+            // Keep the old views because inflating new views is slow. When they will get used again, their file will be set to a new value.
+            this._hiddenFileViews += this.fileViews()
 
-                    //Remove all views except the first one which is the "This folder is empty" view
-                    this._fileList.removeViews(1, this.fileViews().size)
-
-                    //Keep the old views because inflating new views is slow. When they will get used again, their file will be set to a new value.
-                    this._hiddenFileViews += this.fileViews()
-
-                    //Add the new views
-                    for (view in viewsToAdd) {
-                        this._fileList.addView(view)
-                    }
-                    this._emptyFolderText.visibility =
-                        if (viewsToAdd.isEmpty()) View.VISIBLE else View.GONE
-
-                    //Hide the loading text
-                    this._loadingText.visibility = View.GONE
-                    this._swipeRefreshLayout.visibility = View.VISIBLE
+            // Add the new views
+            if (viewsToAdd == null) {
+                this._errorText.visibility = View.VISIBLE
+            }
+            else {
+                this._errorText.visibility = View.GONE
+                for (view in viewsToAdd) {
+                    this._fileList.addView(view)
                 }
             }
+            this._emptyFolderText.visibility =
+                if (viewsToAdd != null && viewsToAdd.isEmpty()) View.VISIBLE else View.GONE
+
+            // Hide the loading text
+            this._loadingText.visibility = View.GONE
+            this._swipeRefreshLayout.visibility = View.VISIBLE
+
+            // Reset the job
+            this._job = null
         }
 
-        //Wait for 300ms before showing the loading view so that it doesn't flash if the folder loads fast enough
-        val startTime = System.currentTimeMillis()
-        while (System.currentTimeMillis() - startTime < 300 && !finished);
+        this.lifecycleScope.launch {
+            // Wait for 50ms before showing the loading view so that it doesn't flash if the folder loads fast enough
+            delay(50.milliseconds)
 
-        //If it's not finished loading, show the loading view
-        if (!finished) {
-            this._loadingText.visibility = View.VISIBLE
-            this._swipeRefreshLayout.visibility = View.GONE
+            // If it's not finished loading, show the loading view
+            if (this._job != null) {
+                this._loadingText.visibility = View.VISIBLE
+                this._swipeRefreshLayout.visibility = View.GONE
+            }
         }
     }
 
@@ -345,18 +357,14 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
      *
      * @return A list of the views that should be displayed when opening the given folder.
      */
-    private fun viewsInFolder(folder: Folder): List<FileView> {
-        val files: List<FileOrFolder> =
-            folder.files().sortedBy { it.name().lowercase() }.sortedBy { it is GeneralFile }
-
-        val result = mutableListOf<FileView>()
-        for (file in files) {
-            if ((file.hidden() && !Preferences.showHiddenFiles) || !this.fileShouldBeShown(file)) {
-                continue
-            }
-            result.add(this.createFileView(file))
-        }
-        return result
+    private suspend fun viewsInFolder(
+        folder: Folder
+    ): List<FileView> = withContext(Dispatchers.IO) {
+        return@withContext folder.files()
+            .filter { this.fileShouldBeShown(it) && (!it.hidden() || Preferences.showHiddenFiles) }
+            .sortedBy { it.name().lowercase() }
+            .sortedBy { it is GeneralFile }
+            .map { this.createFileView(it) }
     }
 
     /**
@@ -405,7 +413,7 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
                 )
             val dragShadow = View.DragShadowBuilder(view)
             view.startDragAndDrop(dragData, dragShadow, null, 0)
-            view.updateDragShadow(null)    //Initially hide the drag shadow, we don't want it to be shown immediately because it might be a long click to show the context menu
+            view.updateDragShadow(null)    // Initially hide the drag shadow, we don't want it to be shown immediately because it might be a long click to show the context menu
             this._longClickedView = view
         }
         else {
@@ -431,7 +439,7 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
 
             DragEvent.ACTION_DRAG_EXITED -> {
                 if (this._longClickedView != null) {
-                    //If the drag moves out of the original view, show the drag shadow because then we're sure that it's a drag and drop and not a simple long click
+                    // If the drag moves out of the original view, show the drag shadow because then we're sure that it's a drag and drop and not a simple long click
                     fileView.updateDragShadow(View.DragShadowBuilder(this._longClickedView))
                     this._longClickedView = null
                 }
@@ -461,9 +469,9 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
     private fun showContextMenuIfNeeded(fileView: FileView, x: Float, y: Float) {
         val file = fileView.file
         val showContextMenu =
-            //If it's dropped onto itself, check if it's left the initial view. If it hasn't, it's a regular long click in which case show the context menu, otherwise do nothing.
+            // If it's dropped onto itself, check if it's left the initial view. If it hasn't, it's a regular long click in which case show the context menu, otherwise do nothing.
             if (file in this.selectedFiles()) this._longClickedView == fileView
-            //If it's dropped onto something else, it's a copy/move. Always show the context menu in this case, the main activity will handle showing the correct options.
+            // If it's dropped onto something else, it's a copy/move. Always show the context menu in this case, the main activity will handle showing the correct options.
             else file is Folder || (file is LnkFile && file.target() is Folder)
         if (showContextMenu) {
             fileView.showContextMenu(x, y)
@@ -482,8 +490,8 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
         val top = scrollViewLocation[1]
         val bottom = scrollViewLocation[1] + this._scrollView.height
         val scrollThreshold = 20
-        val scrollSpeed = 300   //Pixels per second
-        val scrollInterval = 50 //Milliseconds
+        val scrollSpeed = 300   // Pixels per second
+        val scrollInterval = 50 // Milliseconds
         val scrollDistancePerCallback = scrollSpeed * scrollInterval / 1000
 
         if (this._timer.isRunning) {
@@ -513,14 +521,14 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
      * @param title         The title of the dialog.
      * @param defaultValue  The value to show by default.
      * @param isUrl         If true, a URL will be expected as input. If false, a file name will be expected as input.
-     * @param callback      The callback to run when the dialog is closed. The parameter contains the selected name and is guaranteed to be valid. If the dialog is canceled or if an invalid name is specified, the callback is never run.
+     *
+     * @return The selected name, guaranteed to be valid, or null if the dialog is canceled or if an invalid name is specified.
      */
-    public fun showInputDialog(
+    public suspend fun showInputDialog(
         title: String,
         defaultValue: String,
-        isUrl: Boolean,
-        callback: (String) -> Unit
-    ) {
+        isUrl: Boolean
+    ): String? {
         val input = EditText(this)
         input.inputType = InputType.TYPE_CLASS_TEXT
         if (isUrl) {
@@ -529,28 +537,32 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
         }
         input.setText(defaultValue)
 
-        AlertDialog.Builder(this)
+        val result = AlertDialog.Builder(this)
             .setTitle(title)
             .setView(input)
-            .setPositiveButton(R.string.ok, { _, _ ->
-                val name = input.text.toString().trim()
-                if (isUrl) {
-                    if (UrlValidator().isValid(name)) {
-                        callback(name)
-                    }
-                    else {
-                        Toast.makeText(this, R.string.invalidUrl, Toast.LENGTH_SHORT)
-                            .show()
-                    }
-                }
-                else {
-                    if (validateName(this, name)) {
-                        callback(name)
-                    }
-                }
-            })
-            .setNegativeButton(R.string.cancel, { dialog: DialogInterface, _ -> dialog.cancel() })
-            .show()
+            .showAsync(R.string.ok, R.string.cancel)
+        if (!result) {
+            return null
+        }
+        val name = input.text.toString().trim()
+        if (isUrl) {
+            if (UrlValidator().isValid(name)) {
+                return name
+            }
+            else {
+                Toast.makeText(this, R.string.invalidUrl, Toast.LENGTH_SHORT)
+                    .show()
+                return null
+            }
+        }
+        else {
+            if (validateName(this, name)) {
+                return name
+            }
+            else {
+                return null
+            }
+        }
     }
 
     /**

@@ -6,13 +6,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.webkit.MimeTypeMap
 import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import com.github.gustavlindberg99.androidsuspendutils.launch
+import com.github.gustavlindberg99.androidsuspendutils.withContext
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Archive
-import io.github.gustavlindberg99.files.filesystem.Directory
-import io.github.gustavlindberg99.files.filesystem.Folder
-import io.github.gustavlindberg99.files.filesystem.GeneralFile
 import io.github.gustavlindberg99.files.preferences.FileType
-import org.apache.commons.io.FileUtils
+import kotlinx.coroutines.NonCancellable
 import org.apache.commons.validator.routines.UrlValidator
 import java.io.File
 import java.io.IOException
@@ -21,16 +20,16 @@ import java.io.InputStream
 /**
  * An activity that allows saving a given file. Can be opened with another app's "open with" or "share" functionality.
  */
-class SaveAsActivity: BrowseActivity() {
+class SaveAsActivity : BrowseActivity() {
     private lateinit var _inputStream: InputStream
     private var _uri: Uri? = null
 
     private val _fileType: FileType? by lazy {
         val uri = this._uri
         val extension =
-            //If we're saving an internet shortcut by sharing a web page, the extension is always .url
+            // If we're saving an internet shortcut by sharing a web page, the extension is always .url
             if (uri == null) "url"
-            //If we're saving a file, find that file's extension
+            // If we're saving a file, find that file's extension
             else MimeTypeMap.getSingleton()
                 .getExtensionFromMimeType(this.contentResolver.getType(uri))
         if (extension.isNullOrEmpty()) null
@@ -48,14 +47,16 @@ class SaveAsActivity: BrowseActivity() {
     protected override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        //Suppress deprecation warnings because getParcelableExtra is deprecated but the new way isn't available until API level 33
+        // Suppress deprecation warnings because getParcelableExtra is deprecated but the new way isn't available until API level 33
         val uri: Uri? = this.intent.data
             ?: @Suppress("DEPRECATION") this.intent.getParcelableExtra(Intent.EXTRA_STREAM)
         val text: String? = this.intent.getStringExtra("android.intent.extra.TEXT")
         val title: String? = this.intent.getStringExtra("android.intent.extra.TITLE")
         val uriPath: String? = uri?.path
         val inputStream = if (uri == null) null else this.contentResolver.openInputStream(uri)
-        if ((uriPath == null || inputStream == null) && (text == null || !UrlValidator.getInstance().isValid(text))) {
+        if ((uriPath == null || inputStream == null) && (text == null || !UrlValidator.getInstance()
+                .isValid(text))
+        ) {
             Toast.makeText(this, R.string.saveAsFileMissing, Toast.LENGTH_SHORT).show()
             this.finish()
             return
@@ -87,8 +88,8 @@ class SaveAsActivity: BrowseActivity() {
             AlertDialog.Builder(this)
                 .setTitle(R.string.saveAs)
                 .setMessage(R.string.overwriteConfirmation)
-                .setPositiveButton(R.string.yes, {_, _ -> this.saveFile(fileName)})
-                .setNegativeButton(R.string.no, {_, _ ->})
+                .setPositiveButton(R.string.yes, { _, _ -> this.saveFile(fileName) })
+                .setNegativeButton(R.string.no, { _, _ -> })
                 .show()
         }
         else if (destinationFile.isDirectory) {
@@ -108,29 +109,10 @@ class SaveAsActivity: BrowseActivity() {
      *
      * @param fileName  The name of the file to save, including the extension but excluding the complete path (which folder it should be saved in is deduced from which folder is currently open).
      */
-    private fun saveFile(fileName: String) {
-        val folder: Folder = this.currentFolder()
-        val archive: Archive? = (folder as? Archive) ?: folder.parentArchive()
-        val destinationFile = File(folder.absolutePath() + "/" + fileName)
-
+    private fun saveFile(fileName: String) = this.lifecycleScope.launch {
         try {
-            if (archive != null) {
-                //This implementation works for regular directories as well, but isn't the fastest way of doing for regular directories
-                val tempFile = File.createTempFile(
-                    "openedFile",
-                    "." + destinationFile.extension,
-                    this.cacheDir
-                )
-                FileUtils.copyInputStreamToFile(this._inputStream, tempFile)
-                val tempGeneralFile =
-                    GeneralFile.fromPath(tempFile.absolutePath) ?: throw IOException()
-                tempGeneralFile.copy(archive, fileName)
-            }
-            else if (folder is Directory) {
-                FileUtils.copyInputStreamToFile(this._inputStream, destinationFile)
-            }
-            else {
-                throw IOException(this.getString(R.string.cannotCreateFilesInThisPhoneFolder))
+            withContext(NonCancellable) {
+                this.currentFolder().writeInputStreamToFile(this._inputStream, fileName)
             }
         }
         catch (e: IOException) {

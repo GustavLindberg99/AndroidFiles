@@ -151,4 +151,5 @@
     <string name="fileDoesNotExist">Le fichier \'%s\' n\'existe pas.</string>
     <string name="cannotSelectDirectory">Vous devez sélectionner un fichier, pas un dossier.</string>
     <string name="targetMustBeOnSameDrive">La cible du raccourci doit être sur la même carte SD que le raccourci lui-même.</string>
+    <string name="failedToOpen">Impossible d\'ouvrir le fichier.</string>
 </resources>

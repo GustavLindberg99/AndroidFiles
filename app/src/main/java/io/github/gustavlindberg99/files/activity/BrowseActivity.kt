@@ -9,9 +9,9 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.Spinner
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.FileOrFolder
-import io.github.gustavlindberg99.files.filesystem.Folder
-import io.github.gustavlindberg99.files.filesystem.LnkFile
+import io.github.gustavlindberg99.files.file.FileOrFolder
+import io.github.gustavlindberg99.files.file.Folder
+import io.github.gustavlindberg99.files.file.LnkFile
 import io.github.gustavlindberg99.files.preferences.FileType
 
 abstract class BrowseActivity: FileExplorerActivity(R.layout.activity_browse) {

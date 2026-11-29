@@ -9,9 +9,10 @@ import android.os.Bundle
 import androidx.appcompat.content.res.AppCompatResources
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.activity.App
-import io.github.gustavlindberg99.files.filesystem.Directory
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.createBitmap
+import io.github.gustavlindberg99.files.file.Directory
+import io.github.gustavlindberg99.files.file.FileOrFolder
 
 private const val WINDOWS_PATH = "windowsPath"
 private const val WORKING_DIRECTORY = "workingDirectory"
@@ -125,7 +126,10 @@ private val cachedIcons = mutableMapOf<String, Drawable>()
  *
  * @param _workingDirectory The directory to use as working directory when resolving relative paths.
  */
-class Icon(public val windowsPath: String, private val _workingDirectory: Directory? = null) {
+class Icon(
+    public val windowsPath: String,
+    private val _workingDirectory: Directory? = null
+) {
     public val drawable: Drawable? by lazy {
         cachedIcons[this.windowsPath]
             ?: this.iconFromDll()
@@ -133,12 +137,12 @@ class Icon(public val windowsPath: String, private val _workingDirectory: Direct
             ?: this.iconFromFile()
     }
 
-    override fun equals(other: Any?): Boolean {
+    public override fun equals(other: Any?): Boolean {
         return other is Icon && this.windowsPath == other.windowsPath && this._workingDirectory == other._workingDirectory
     }
 
-    override fun hashCode(): Int {
-        return this.windowsPath.hashCode() + 31 * (this._workingDirectory?.hashCode() ?: 0)
+    public override fun hashCode(): Int {
+        return this.windowsPath.hashCode() + 31 * this._workingDirectory.hashCode()
     }
 
     companion object {
@@ -150,7 +154,8 @@ class Icon(public val windowsPath: String, private val _workingDirectory: Direct
                 return Icon(windowsPath)
             }
             else {
-                return Icon(windowsPath, Directory.fromPath(workingDirectory))
+                val directory = FileOrFolder.fromPath(workingDirectory) as? Directory
+                return Icon(windowsPath, directory)
             }
         }
 
@@ -163,14 +168,15 @@ class Icon(public val windowsPath: String, private val _workingDirectory: Direct
         }
 
         fun SharedPreferences.getIcon(key: String): Icon? {
-            //Use `key` instead of `$key/$WINDOWS_PATH` for backwards compatibility
+            // Use `key` instead of `$key/$WINDOWS_PATH` for backwards compatibility
             val windowsPath = this.getString(key, null) ?: return null
             val workingDirectory = this.getString("$key/$WORKING_DIRECTORY", null)
             if (workingDirectory == null) {
                 return Icon(windowsPath)
             }
             else {
-                return Icon(windowsPath, Directory.fromPath(workingDirectory))
+                val directory = FileOrFolder.fromPath(workingDirectory) as? Directory
+                return Icon(windowsPath, directory)
             }
         }
 
@@ -295,11 +301,11 @@ class Icon(public val windowsPath: String, private val _workingDirectory: Direct
         val dllFile =
             if (match == null) this else Icon("C:\\Windows\\System32\\$match")
         if (dllFile in listOf(
-                //Edge
+                // Edge
                 msedgeIcon(0),
-                //url.dll
+                // url.dll
                 urlIcon(0),
-                //Internet Explorer
+                // Internet Explorer
                 shell32Icon(220),
                 shell32Icon(242)
             )
@@ -365,11 +371,11 @@ class Icon(public val windowsPath: String, private val _workingDirectory: Direct
             absolutePathRegex.matchEntire(this.windowsPath)?.groupValues?.get(1)
 
         val absoluteAndroidPathWithIndex: String =
-            //It's a relative path (relative to the folder, not to the drive) or an Android path
+            // It's a relative path (relative to the folder, not to the drive) or an Android path
             if (pathRelativeToDrive == null)
                 if (this.windowsPath.startsWith("/")) this.windowsPath
                 else this._workingDirectory?.resolveRelativePath(this.windowsPath) ?: return null
-            //It's an absolute Windows path
+            // It's an absolute Windows path
             else
                 this._workingDirectory?.drive()?.resolveRelativePath(pathRelativeToDrive)
                     ?: return null

@@ -9,10 +9,10 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Drive
-import io.github.gustavlindberg99.files.filesystem.FileOrFolder
-import io.github.gustavlindberg99.files.filesystem.GeneralFile
-import io.github.gustavlindberg99.files.filesystem.fileSizeToString
+import io.github.gustavlindberg99.files.file.Drive
+import io.github.gustavlindberg99.files.file.FileOrFolder
+import io.github.gustavlindberg99.files.file.GeneralFile
+import io.github.gustavlindberg99.files.utils.fileSizeToString
 
 /**
  * A view representing a file or folder. The file must be set after creating the view object.

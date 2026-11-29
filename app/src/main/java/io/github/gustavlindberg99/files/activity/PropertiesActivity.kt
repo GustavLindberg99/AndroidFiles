@@ -9,29 +9,32 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
+import androidx.lifecycle.lifecycleScope
+import com.github.gustavlindberg99.androidsuspendutils.launch
+import com.github.gustavlindberg99.androidsuspendutils.withContext
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Directory
-import io.github.gustavlindberg99.files.filesystem.Drive
-import io.github.gustavlindberg99.files.filesystem.FileOrFolder
-import io.github.gustavlindberg99.files.filesystem.FileWithCustomIcon
-import io.github.gustavlindberg99.files.filesystem.GeneralFile
-import io.github.gustavlindberg99.files.filesystem.LnkFile
-import io.github.gustavlindberg99.files.filesystem.ThisPhoneFolder
-import io.github.gustavlindberg99.files.filesystem.UrlFile
-import io.github.gustavlindberg99.files.filesystem.fileSizeToString
+import io.github.gustavlindberg99.files.file.Directory
+import io.github.gustavlindberg99.files.file.Drive
+import io.github.gustavlindberg99.files.file.FileOrFolder
+import io.github.gustavlindberg99.files.file.FileWithCustomIcon
+import io.github.gustavlindberg99.files.file.GeneralFile
+import io.github.gustavlindberg99.files.file.LnkFile
+import io.github.gustavlindberg99.files.file.ThisPhoneFolder
+import io.github.gustavlindberg99.files.file.UrlFile
+import io.github.gustavlindberg99.files.utils.fileSizeToString
+import kotlinx.coroutines.NonCancellable
 import java.io.File
 import java.io.IOException
 import java.nio.file.attribute.FileTime
 import java.text.DateFormat
-import kotlin.concurrent.thread
 
-class PropertiesActivity: AppCompatActivity() {
+class PropertiesActivity : AppCompatActivity() {
     companion object {
         public const val FILE_PATH = "filePath"
     }
 
     private lateinit var _file: FileOrFolder
-    private val _fileName: EditText by lazy {this.findViewById(R.id.PropertiesActivity_fileName)}
+    private val _fileName: EditText by lazy { this.findViewById(R.id.PropertiesActivity_fileName) }
 
     public override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,19 +63,24 @@ class PropertiesActivity: AppCompatActivity() {
     public override fun onStop() {
         super.onStop()
         val newName = this._fileName.text.toString()
-        if (newName != this._file.name()) {
-            try {
-                this._file.rename(newName)
-            }
-            catch (e: IOException) {
-                Toast.makeText(
-                    this,
-                    String.format(
-                        this.getString(R.string.couldNotRename),
-                        e.message ?: this.getString(R.string.unknownError)
-                    ),
-                    Toast.LENGTH_LONG
-                ).show()
+        val file = this._file
+        if (newName != file.name()) {
+            this.lifecycleScope.launch {
+                try {
+                    withContext(NonCancellable) {
+                        file.rename(newName)
+                    }
+                }
+                catch (e: IOException) {
+                    Toast.makeText(
+                        this,
+                        String.format(
+                            this.getString(R.string.couldNotRename),
+                            e.message ?: this.getString(R.string.unknownError)
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -86,7 +94,7 @@ class PropertiesActivity: AppCompatActivity() {
         iconButton.setImageDrawable(file.icon())
         if (file is FileWithCustomIcon) {
             iconButton.isEnabled = true
-            val iconSelectorLauncher = IconSelectorActivity.createResultLauncher(this, {icon ->
+            val iconSelectorLauncher = IconSelectorActivity.createResultLauncher(this, { icon ->
                 try {
                     file.setIcon(icon)
                     iconButton.setImageDrawable(icon.drawable)
@@ -147,30 +155,28 @@ class PropertiesActivity: AppCompatActivity() {
                 String.format(this.getString(R.string.size), fileSizeToString(size), size)
             contentsRow.visibility = View.GONE
         }
+        else if (file is Drive) {
+            sizeRow.text = String.format(
+                this.getString(R.string.freeDiskSpace),
+                fileSizeToString(file.freeDiskSpace()),
+                fileSizeToString(file.totalDiskSpace())
+            )
+        }
         else if (file is Directory) {
-            if (file is Drive) {
+            this.lifecycleScope.launch {
+                val allFilesAndFolders = file.recursiveFiles()
+                val allFiles = allFilesAndFolders.filterIsInstance<GeneralFile>()
+                val size = allFiles.sumOf { it.size() }
                 sizeRow.text = String.format(
-                    this.getString(R.string.freeDiskSpace),
-                    fileSizeToString(file.freeDiskSpace()),
-                    fileSizeToString(file.totalDiskSpace())
+                    this.getString(R.string.size),
+                    fileSizeToString(size),
+                    size
                 )
-            }
-            thread {
-                val (size, files, folders) = file.contentsStatistics()
-                this.runOnUiThread {
-                    if (file !is Drive) {
-                        sizeRow.text = String.format(
-                            this.getString(R.string.size),
-                            fileSizeToString(size),
-                            size
-                        )
-                    }
-                    contentsRow.text = String.format(
-                        this.getString(R.string.contents),
-                        files,
-                        folders
-                    )
-                }
+                contentsRow.text = String.format(
+                    this.getString(R.string.contents),
+                    allFiles.size,
+                    allFilesAndFolders.size - allFiles.size
+                )
             }
         }
         else {
@@ -240,12 +246,12 @@ class PropertiesActivity: AppCompatActivity() {
      * Initializes the switch allowing to choose if this directory is a media folder.
      */
     private fun initializeMediaFolder() {
-        val mediaFolderSwitch: SwitchCompat by lazy {this.findViewById(R.id.PropertiesActivity_mediaFolderSwitch)}
+        val mediaFolderSwitch: SwitchCompat by lazy { this.findViewById(R.id.PropertiesActivity_mediaFolderSwitch) }
         val file = this._file
         if (file is Directory) {
             mediaFolderSwitch.isEnabled = file.canBeMediaDirectory()
             mediaFolderSwitch.isChecked = file.isMediaDirectory()
-            mediaFolderSwitch.setOnCheckedChangeListener {_, isChecked: Boolean ->
+            mediaFolderSwitch.setOnCheckedChangeListener { _, isChecked: Boolean ->
                 val nomediaFile = File(file.absolutePath() + "/.nomedia")
                 try {
                     if (isChecked) {

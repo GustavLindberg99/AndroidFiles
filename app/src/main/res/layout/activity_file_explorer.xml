@@ -56,6 +56,14 @@
                         android:layout_margin="8dp"
                         android:text="@string/emptyFolder"
                         android:textSize="18sp"/>
+
+                    <TextView
+                        android:id="@+id/FileExplorerActivity_errorText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="8dp"
+                        android:text="@string/failedToOpen"
+                        android:textSize="18sp"/>
                 </LinearLayout>
             </ScrollView>
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

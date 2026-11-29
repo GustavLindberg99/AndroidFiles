@@ -7,9 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Directory
-import io.github.gustavlindberg99.files.filesystem.FileOrFolder
-import io.github.gustavlindberg99.files.filesystem.Folder
+import io.github.gustavlindberg99.files.file.Directory
+import io.github.gustavlindberg99.files.file.FileOrFolder
+import io.github.gustavlindberg99.files.file.Folder
 import io.github.gustavlindberg99.files.preferences.FileType
 
 /**
@@ -41,7 +41,7 @@ class OpenActivity: BrowseActivity() {
                 val intent: Intent? = it.data
                 val absolutePath: String? = intent?.getStringExtra(SELECTED_FILE_PATH)
                 if (absolutePath != null) {
-                    val selectedFile: FileOrFolder? = FileOrFolder.fromPath(absolutePath)
+                    val selectedFile = FileOrFolder.fromPath(absolutePath)
                     val allowSelectingDirectories: Boolean =
                         intent.getBooleanExtra(ALLOW_SELECTING_DIRECTORIES, false)
                     if (selectedFile == null) {

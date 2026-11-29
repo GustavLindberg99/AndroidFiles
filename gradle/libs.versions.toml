@@ -1,23 +1,29 @@
 [versions]
-agp = "9.0.0"
+agp = "9.5.3"
+androidsuspendutils = "1.9.0"
 commonsCompress = "1.28.0"
-commonsValidator = "1.10.1"
+commonsValidator = "1.11.0"
 flexbox = "3.0.0"
 javaIniParser = "1.7"
-kotlin = "2.3.0"
-coreKtx = "1.17.0"
-appcompat = "1.7.1"
-material = "1.13.0"
-constraintlayout = "2.2.1"
+junitparams = "1.1.1"
+kotlin = "2.4.21"
+coreKtx = "1.19.1"
+appcompat = "1.8.0"
+kotlinTest = "1.8.22"
+material = "1.14.0"
+constraintlayout = "2.2.2"
 mslinks = "1.0.6.2"
-navigationFragmentKtx = "2.9.6"
-navigationUiKtx = "2.9.6"
+navigationFragmentKtx = "2.10.2"
+navigationUiKtx = "2.10.2"
 swiperefreshlayout = "1.2.0"
-activity = "1.12.2"
-xz = "1.11"
+activity = "1.13.0"
+xz = "1.12"
 androidtimer = "1.0.1"
+junit = "4.13.2"
+kotlinxCoroutinesTest = "1.11.0"
 
 [libraries]
+androidsuspendutils = { module = "com.github.gustavlindberg99:androidsuspendutils", version.ref = "androidsuspendutils" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
@@ -25,6 +31,8 @@ commons-validator = { module = "commons-validator:commons-validator", version.re
 flexbox = { module = "com.google.android.flexbox:flexbox", version.ref = "flexbox" }
 java-ini-parser = { module = "com.github.vincentrussell:java-ini-parser", version.ref = "javaIniParser" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+junitparams = { module = "pl.pragmatists:JUnitParams", version.ref = "junitparams" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlinTest" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
 androidx-navigation-fragment-ktx = { group = "androidx.navigation", name = "navigation-fragment-ktx", version.ref = "navigationFragmentKtx" }
@@ -33,6 +41,8 @@ androidx-activity = { group = "androidx.activity", name = "activity", version.re
 mslinks = { module = "com.github.vatbub:mslinks", version.ref = "mslinks" }
 xz = { module = "org.tukaani:xz", version.ref = "xz" }
 androidtimer = { module = "com.github.gustavlindberg99:androidtimer", version.ref = "androidtimer" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -1,4 +1,4 @@
-package io.github.gustavlindberg99.files.filesystem
+package io.github.gustavlindberg99.files.file
 
 import io.github.gustavlindberg99.files.preferences.Icon
 import java.io.IOException
@@ -6,7 +6,7 @@ import java.io.IOException
 /**
  * Represents any file or folder that can have a custom icon.
  */
-interface FileWithCustomIcon {
+interface FileWithCustomIcon: FileOrFolder {
     /**
      * Sets the icon of this file or folder to the specified icon.
      *
@@ -14,5 +14,5 @@ interface FileWithCustomIcon {
      *
      * @throws IOException if an I/O error occurs when reading or writing.
      */
-    public abstract fun setIcon(icon: Icon)
+    public fun setIcon(icon: Icon)
 }

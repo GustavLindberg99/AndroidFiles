@@ -1,4 +1,4 @@
-package io.github.gustavlindberg99.files.filesystem
+package io.github.gustavlindberg99.files.file
 
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
@@ -8,48 +8,42 @@ import io.github.gustavlindberg99.files.activity.App
 import io.github.gustavlindberg99.files.BuildConfig
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.activity.FileExplorerActivity
+import io.github.gustavlindberg99.files.filesystem.FileSystem
 import io.github.gustavlindberg99.files.preferences.Icon
 import mslinks.ShellLink
 import mslinks.ShellLinkException
-import java.io.File
 import java.io.IOException
 
 /**
  * Represents a .lnk shortcut.
  *
- * @param _lnk  The parsed information about this shortcut.
- * @param file  The File object for the shortcut itself.
+ * @param _fileSystem   The file system that this directory is in.
+ * @param _relativePath The path of this directory relative to the root of the file system.
  */
-class LnkFile private constructor(private val _lnk: ShellLink, file: File) : GeneralFile(file) {
-    companion object {
-        /**
-         * Gets the LnkFile object at the given path.
-         *
-         * @param path  The path of the file.
-         *
-         * @return The LNK file at the given path, or null if the path doesn't exist or isn't a valid LNK file.
-         */
-        public fun fromPath(path: String): LnkFile? {
-            val file = File(path)
-            if (!file.exists() || file.extension.lowercase() != "lnk") {
-                return null
-            }
-            val lnk = try {
-                ShellLink(path)
-            }
-            catch (_: IOException) {
-                return null
-            }
-            catch (_: ShellLinkException) {
-                return null
-            }
-            return LnkFile(lnk, file)
+class LnkFile(
+    private val _fileSystem: FileSystem,
+    private val _relativePath: String
+) : GeneralFile(_fileSystem, _relativePath) {
+    private val _lnk: ShellLink? by lazy {
+        try {
+            ShellLink(this._fileSystem.fileObjectFromPath(this._relativePath))
+        }
+        catch (_: IOException) {
+            null
+        }
+        catch (_: ShellLinkException) {
+            null
         }
     }
 
     public override fun icon(): Drawable {
-        val customIconPath = this._lnk.iconLocation + "," + this._lnk.header.iconIndex
-        val customIcon: Drawable? = Icon(customIconPath, this.parentFolder() as? Directory).drawable
+        val lnk = this._lnk
+        val customIcon: Drawable? =
+            if (lnk == null) null
+            else Icon(
+                lnk.iconLocation + "," + lnk.header.iconIndex,
+                this.parentFolder() as? Directory
+            ).drawable
         val target = this.target()
         val mainIcon: Drawable =
             customIcon ?: if (target != null && target != this) target.icon()
@@ -64,12 +58,20 @@ class LnkFile private constructor(private val _lnk: ShellLink, file: File) : Gen
         }
 
         val target = this.target()
-        if (target == null) {
+        val lnk = this._lnk
+        if (lnk == null) {
+            Toast.makeText(
+                activity,
+                R.string.failedToOpen,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        else if (target == null) {
             Toast.makeText(
                 activity,
                 String.format(
                     activity.getString(R.string.targetDoesNotExist),
-                    this._lnk.resolveTarget()
+                    lnk.resolveTarget()
                 ),
                 Toast.LENGTH_SHORT
             ).show()
@@ -85,7 +87,7 @@ class LnkFile private constructor(private val _lnk: ShellLink, file: File) : Gen
      * @return  The target as a FileOrFolder object, or null if the target doesn't exist.
      */
     private fun directTarget(): FileOrFolder? {
-        val targetWindowsPath = this._lnk.resolveTarget()
+        val targetWindowsPath = this._lnk?.resolveTarget() ?: return null
         val targetAndroidPath = targetWindowsPath
             .replace('\\', '/')
             .replace(

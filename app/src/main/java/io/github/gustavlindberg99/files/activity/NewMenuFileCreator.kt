@@ -2,12 +2,10 @@ package io.github.gustavlindberg99.files.activity
 
 import android.widget.Toast
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Folder
-import io.github.gustavlindberg99.files.filesystem.GeneralFile
-import io.github.gustavlindberg99.files.filesystem.UrlFile
-import io.github.gustavlindberg99.files.filesystem.parentArchiveOfPath
-import io.github.gustavlindberg99.files.filesystem.pathRelativeToParentArchive
-import io.github.gustavlindberg99.files.filesystem.writeIniFile
+import io.github.gustavlindberg99.files.file.FileOrFolder
+import io.github.gustavlindberg99.files.file.GeneralFile
+import io.github.gustavlindberg99.files.file.UrlFile
+import io.github.gustavlindberg99.files.utils.writeIniFile
 import io.github.gustavlindberg99.files.preferences.FileType
 import java.io.File
 import java.io.IOException
@@ -23,22 +21,24 @@ class NewMenuFileCreator(private val _activity: FileExplorerActivity) {
      *
      * @param fileType  The file type to create. If null, creates a directory.
      */
-    public fun createFile(fileType: FileType?) {
+    public suspend fun createFile(fileType: FileType?) {
         if (fileType == null) {
             this.copyOrCreateEmpty(null, null)
         }
         else if (fileType.extension == "url") {
-            this._activity.showInputDialog(App.context.getString(R.string.enterUrl), "", true, {
-                this.createUrlFile(it)
-            })
+            val url =
+                this._activity.showInputDialog(App.context.getString(R.string.enterUrl), "", true)
+            if (url != null) {
+                this.createUrlFile(url)
+            }
         }
         else {
-            val fileToCopy = GeneralFile.fromPath(
+            val fileToCopy = FileOrFolder.fromPath(
                 App.context.getExternalFilesDir(null)
                     ?.resolve("newmenu/${fileType.extension}.${fileType.extension}")
                     ?.absolutePath
-                    ?: "/"    //If the path couldn't be found, use something that guaranteed to not be a file
-            )
+                    ?: "/"    // If the path couldn't be found, use something that guaranteed to not be a file
+            ) as? GeneralFile
             this.copyOrCreateEmpty(fileType, fileToCopy)
         }
     }
@@ -46,17 +46,17 @@ class NewMenuFileCreator(private val _activity: FileExplorerActivity) {
     /**
      * Allows to create a URL file from the New menu after the user has been prompted for a target URL. Prepares the URL file then calls createFileFromNewMenu.
      */
-    private fun createUrlFile(url: String) {
+    private suspend fun createUrlFile(url: String) {
         val urlIniContent = mapOf("InternetShortcut" to mapOf("URL" to url))
         try {
             val tempFile = File.createTempFile(
                 "newInternetShortcut",
                 ".url",
-                App.context.cacheDir
+                App.cacheDir
             )
             writeIniFile(tempFile.absolutePath, urlIniContent)
-            val fileToCopy: UrlFile =
-                UrlFile.fromPath(tempFile.absolutePath) ?: throw IOException()
+            val fileToCopy = FileOrFolder.fromPath(tempFile.absolutePath) as? UrlFile
+                ?: throw IOException()
             this.copyOrCreateEmpty(FileType("url"), fileToCopy)
         }
         catch (e: IOException) {
@@ -78,46 +78,36 @@ class NewMenuFileCreator(private val _activity: FileExplorerActivity) {
      * @param fileType      The file type to create. If null, creates a directory.
      * @param fileToCopy    If the newly created file should have contents by default, the file that contains that contents, otherwise null.
      */
-    private fun copyOrCreateEmpty(fileType: FileType?, fileToCopy: GeneralFile?) {
+    private suspend fun copyOrCreateEmpty(fileType: FileType?, fileToCopy: GeneralFile?) {
         val newTypeText =
             this._activity.getString(R.string.createNew) + " " +
-            (fileType?.description ?: this._activity.getString(R.string.folder))
-        this._activity.showInputDialog(newTypeText, newTypeText, false, {
-            //Create the file or directory
-            val path = this._activity.currentFolder()
-                .absolutePath() + "/" + it + if (fileType != null) ".${fileType.extension}" else ""
-            val file = File(path)
-            val parentArchive = parentArchiveOfPath(path)
+                (fileType?.description ?: this._activity.getString(R.string.folder))
+        val name = this._activity.showInputDialog(newTypeText, newTypeText, false)
+        if (name != null) {
+            // Create the file or directory
+            val extension = if (fileType != null) ".${fileType.extension}" else ""
+            val absolutePath =
+                this._activity.currentFolder().absolutePath() + "/" + name + extension
             try {
-                if (file.exists()) {
+                if (name.contains("/")) {
+                    throw IOException(this._activity.getString(R.string.slashNotAllowed))
+                }
+                if (FileOrFolder.fromPath(absolutePath) != null) {
                     throw IOException(this._activity.getString(R.string.fileAlreadyExists))
                 }
                 if (fileType == null) {
-                    if (parentArchive != null) {
-                        val relativePath = pathRelativeToParentArchive(path)
-                        parentArchive.createEmptyDirectory(relativePath)
-                    }
-                    else {
-                        file.mkdirs()
-                    }
+                    this._activity.currentFolder().createEmptyDirectory(name)
                 }
                 else {
                     if (fileToCopy != null) {
-                        val destination = Folder.fromPath(file.toPath().parent.toString())
-                        if (destination != null) {
-                            fileToCopy.copy(destination, it + "." + fileType.extension)
-                        }
-                    }
-                    else if (parentArchive != null) {
-                        val relativePath = pathRelativeToParentArchive(path)
-                        parentArchive.createEmptyFile(relativePath)
+                        fileToCopy.copyTo(absolutePath)
                     }
                     else {
-                        file.createNewFile()
+                        this._activity.currentFolder().createEmptyFile(name)
                     }
                 }
 
-                //Show the newly created file in the activity
+                // Show the newly created file in the activity
                 this._activity.refresh()
             }
             catch (e: IOException) {
@@ -125,12 +115,12 @@ class NewMenuFileCreator(private val _activity: FileExplorerActivity) {
                     this._activity,
                     String.format(
                         this._activity.getString(R.string.couldNotCreate),
-                        it,
+                        name,
                         e.message ?: this._activity.getString(R.string.unknownError)
                     ),
                     Toast.LENGTH_LONG
                 ).show()
             }
-        })
+        }
     }
 }

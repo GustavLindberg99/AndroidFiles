@@ -1,21 +1,20 @@
 package io.github.gustavlindberg99.files.activity
 
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.content.Intent
 import android.view.ContextMenu
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
+import com.github.gustavlindberg99.androidsuspendutils.setOnMenuItemClickListenerAsync
+import com.github.gustavlindberg99.androidsuspendutils.showAsync
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Directory
-import io.github.gustavlindberg99.files.filesystem.Drive
-import io.github.gustavlindberg99.files.filesystem.FileOrFolder
-import io.github.gustavlindberg99.files.filesystem.Folder
-import io.github.gustavlindberg99.files.filesystem.GeneralFile
-import io.github.gustavlindberg99.files.filesystem.LnkFile
-import io.github.gustavlindberg99.files.filesystem.SevenZArchive
-import io.github.gustavlindberg99.files.filesystem.TarArchive
-import io.github.gustavlindberg99.files.filesystem.ThisPhoneFolder
-import io.github.gustavlindberg99.files.filesystem.ZipArchive
+import io.github.gustavlindberg99.files.file.Directory
+import io.github.gustavlindberg99.files.file.Drive
+import io.github.gustavlindberg99.files.file.FileOrFolder
+import io.github.gustavlindberg99.files.file.Folder
+import io.github.gustavlindberg99.files.file.GeneralFile
+import io.github.gustavlindberg99.files.file.LnkFile
+import io.github.gustavlindberg99.files.file.ThisPhoneFolder
 import io.github.gustavlindberg99.files.preferences.FileType
 import io.github.gustavlindberg99.files.preferences.Preferences
 import java.io.File
@@ -48,7 +47,7 @@ class ContextMenuBuilder(
             }
             if (selectedFiles.size == 1) {
                 this.addOpenMenuItem()
-                if (selectedFiles.all {it is GeneralFile}) {
+                if (selectedFiles.all { it is GeneralFile }) {
                     this.addOpenWithMenuItem()
                 }
             }
@@ -60,15 +59,15 @@ class ContextMenuBuilder(
                     this.addPinMenuItem()
                 }
             }
-            else if (selectedFiles.all {it is Folder}) {
-                if (selectedFiles.all {it in Preferences.pinnedFolders}) {
+            else if (selectedFiles.all { it is Folder }) {
+                if (selectedFiles.all { it in Preferences.pinnedFolders }) {
                     this.addUnpinMenuItem()
                 }
-                else if (selectedFiles.all {it !in Preferences.pinnedFolders}) {
+                else if (selectedFiles.all { it !in Preferences.pinnedFolders }) {
                     this.addPinMenuItem()
                 }
             }
-            if (!selectedFiles.isEmpty() && selectedFiles.all {it !is Drive && it !is ThisPhoneFolder}) {
+            if (!selectedFiles.isEmpty() && selectedFiles.all { it !is Drive && it !is ThisPhoneFolder }) {
                 this.addDeleteMenuItem()
             }
             if (selectedFiles.size == 1 && selectedFiles.first() !is Drive) {
@@ -100,15 +99,13 @@ class ContextMenuBuilder(
     private fun addNewMenu() {
         val newMenu = this._menu.addSubMenu(R.string.createNew)
 
-        newMenu.add(R.string.folder).setOnMenuItemClickListener {
+        newMenu.add(R.string.folder).setOnMenuItemClickListenerAsync(this._activity) {
             this._newMenuFileCreator.createFile(null)
-            true
         }
         for (fileType in FileType.getAll()) {
             if (fileType.showInNewMenu) {
-                newMenu.add(fileType.description).setOnMenuItemClickListener {
+                newMenu.add(fileType.description).setOnMenuItemClickListenerAsync(this._activity) {
                     this._newMenuFileCreator.createFile(fileType)
-                    true
                 }
             }
         }
@@ -175,9 +172,9 @@ class ContextMenuBuilder(
      * Adds a menu item allowing to delete the selected file(s).
      */
     private fun addDeleteMenuItem() {
-        this._menu.add(R.string.delete).setOnMenuItemClickListener {
+        this._menu.add(R.string.delete).setOnMenuItemClickListenerAsync(this._activity) {
             val files = this._activity.selectedFiles()
-            AlertDialog.Builder(this._activity)
+            val result = AlertDialog.Builder(this._activity)
                 .setTitle(R.string.delete)
                 .setMessage(
                     if (files.size == 1) String.format(
@@ -186,28 +183,26 @@ class ContextMenuBuilder(
                     )
                     else this._activity.getString(R.string.multipleDeleteConfirmation)
                 )
-                .setPositiveButton(R.string.yes, {_, _ ->
-                    for (file in files) {
-                        try {
-                            file.delete()
-                            this._activity.refresh()
-                        }
-                        catch (e: IOException) {
-                            Toast.makeText(
-                                this._activity,
-                                String.format(
-                                    this._activity.getString(R.string.couldNotDelete),
-                                    file.name(),
-                                    e.message ?: this._activity.getString(R.string.unknownError)
-                                ),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+                .showAsync(R.string.yes, R.string.no)
+            if (result) {
+                for (file in files) {
+                    try {
+                        file.delete()
+                        this._activity.refresh()
                     }
-                })
-                .setNegativeButton(R.string.no, {_, _ ->})
-                .show()
-            return@setOnMenuItemClickListener true
+                    catch (e: IOException) {
+                        Toast.makeText(
+                            this._activity,
+                            String.format(
+                                this._activity.getString(R.string.couldNotDelete),
+                                file.name(),
+                                e.message ?: this._activity.getString(R.string.unknownError)
+                            ),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
         }
     }
 
@@ -215,34 +210,33 @@ class ContextMenuBuilder(
      * Adds a menu item allowing to rename the selected file.
      */
     private fun addRenameMenuItem() {
-        this._menu.add(R.string.rename).setOnMenuItemClickListener {
+        this._menu.add(R.string.rename).setOnMenuItemClickListenerAsync(this._activity) {
             val file = this._activity.selectedFiles().first()
             val originalName = file.baseName()
             val extensionToAdd =
                 if (originalName == file.name() || file.extension().isEmpty()) ""
                 else "." + file.extension()
-            this._activity.showInputDialog(
+            val name = this._activity.showInputDialog(
                 this._activity.getString(R.string.rename) + " " + originalName,
                 originalName,
-                false,
-                {
-                    try {
-                        file.rename(it + extensionToAdd)
-                        this._activity.refresh()
-                    }
-                    catch (e: IOException) {
-                        Toast.makeText(
-                            this._activity,
-                            String.format(
-                                this._activity.getString(R.string.couldNotRename),
-                                e.message ?: this._activity.getString(R.string.unknownError)
-                            ),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
+                false
             )
-            return@setOnMenuItemClickListener true
+            if (name != null) {
+                try {
+                    file.rename(name + extensionToAdd)
+                    this._activity.refresh()
+                }
+                catch (e: IOException) {
+                    Toast.makeText(
+                        this._activity,
+                        String.format(
+                            this._activity.getString(R.string.couldNotRename),
+                            e.message ?: this._activity.getString(R.string.unknownError)
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
     }
 
@@ -252,14 +246,11 @@ class ContextMenuBuilder(
     private fun addCompressMenu() {
         val compressMenu = this._menu.addSubMenu(R.string.compress)
 
-        for ((extension, compressFunction) in mapOf(
-            "zip" to ZipArchive::compress,
-            "tar" to TarArchive::compress,
-            "7z" to SevenZArchive::compress
-        )) {
-            compressMenu.add(FileType(extension).description).setOnMenuItemClickListener {
-                val archiveBaseName = this._activity.selectedFiles().firstOrNull()?.absolutePath()
-                    ?: return@setOnMenuItemClickListener false
+        for (extension in listOf("zip", "tar", "7z")) {
+            val menuItem = compressMenu.add(FileType(extension).description)
+            menuItem.setOnMenuItemClickListenerAsync(this._activity) {
+                val archiveBaseName = this._activity.selectedFiles().firstOrNull()?.baseName()
+                    ?: return@setOnMenuItemClickListenerAsync
                 var archiveName = "$archiveBaseName.$extension"
                 var duplicateCounter = 2
                 while (File(archiveName).exists()) {
@@ -267,7 +258,18 @@ class ContextMenuBuilder(
                     duplicateCounter++
                 }
                 try {
-                    compressFunction(this._activity.selectedFiles(), archiveName, null, listOf())
+                    // Create an empty archive
+                    App.context.assets.open("newmenu/$extension.$extension").use { inputStream ->
+                        this._activity.currentFolder()
+                            .writeInputStreamToFile(inputStream, archiveName)
+                    }
+                    // Add the files to the archive
+                    for (file in this._activity.selectedFiles()) {
+                        val absoluteDestinationPath =
+                            this._activity.currentFolder().absolutePath() +
+                                "/" + archiveName + "/" + file.name()
+                        file.copyTo(absoluteDestinationPath)
+                    }
                 }
                 catch (e: IOException) {
                     Toast.makeText(
@@ -280,7 +282,6 @@ class ContextMenuBuilder(
                     ).show()
                 }
                 this._activity.refresh()
-                return@setOnMenuItemClickListener true
             }
         }
     }
@@ -305,11 +306,11 @@ class ContextMenuBuilder(
      * @param destination   The folder to move the files to.
      */
     private fun addMoveHereMenuItem(destination: Folder) {
-        this._menu.add(R.string.moveHere).setOnMenuItemClickListener {
+        this._menu.add(R.string.moveHere).setOnMenuItemClickListenerAsync(this._activity) {
             for (file in this._activity.selectedFiles()) {
-                this.askForOverwriteConfirmation(file, destination, R.string.move, {
+                if (this.askForOverwriteConfirmation(file, destination, R.string.move)) {
                     try {
-                        file.move(destination)
+                        file.move(destination.absolutePath() + "/" + file.name())
                         this._activity.refresh()
                     }
                     catch (e: IOException) {
@@ -323,9 +324,8 @@ class ContextMenuBuilder(
                             Toast.LENGTH_LONG
                         ).show()
                     }
-                })
+                }
             }
-            return@setOnMenuItemClickListener true
         }
     }
 
@@ -335,11 +335,11 @@ class ContextMenuBuilder(
      * @param destination   The folder to copy the files to.
      */
     private fun addCopyHereMenuItem(destination: Folder) {
-        this._menu.add(R.string.copyHere).setOnMenuItemClickListener {
+        this._menu.add(R.string.copyHere).setOnMenuItemClickListenerAsync(this._activity) {
             for (file in this._activity.selectedFiles()) {
-                this.askForOverwriteConfirmation(file, destination, R.string.copy, {
+                if (this.askForOverwriteConfirmation(file, destination, R.string.copy)) {
                     try {
-                        file.copy(destination)
+                        file.copyTo(destination.absolutePath() + "/" + file.name())
                         this._activity.refresh()
                     }
                     catch (e: IOException) {
@@ -353,9 +353,8 @@ class ContextMenuBuilder(
                             Toast.LENGTH_LONG
                         ).show()
                     }
-                })
+                }
             }
-            return@setOnMenuItemClickListener true
         }
     }
 
@@ -365,34 +364,30 @@ class ContextMenuBuilder(
      * @param file          The file or folder that will be copied.
      * @param destination   The folder that it will be copied to.
      * @param titleResource The resource ID of the string to use as title for the dialog.
-     * @param callback      The callback to run if there's no risk of overwriting anything, or if the user says that they do want to overwrite.
+     *
+     * @return True if the user clicked yes, false if the user clicked no.
      */
-    private fun askForOverwriteConfirmation(
+    private suspend fun askForOverwriteConfirmation(
         file: FileOrFolder,
         destination: Folder,
-        titleResource: Int,
-        callback: () -> Unit
-    ) {
+        titleResource: Int
+    ): Boolean {
         val path = destination.absolutePath() + "/" + file.name()
-        if (file is GeneralFile && GeneralFile.fromPath(path) != null) {
-            AlertDialog.Builder(this._activity)
+        if (file is GeneralFile && FileOrFolder.fromPath(path) is GeneralFile) {
+            return AlertDialog.Builder(this._activity)
                 .setTitle(titleResource)
                 .setMessage(R.string.overwriteConfirmation)
-                .setPositiveButton(R.string.yes, {_, _ -> callback()})
-                .setNegativeButton(R.string.no, {_, _ ->})
-                .show()
+                .showAsync(R.string.yes, R.string.no)
         }
-        else if (file is Directory && Directory.fromPath(path) != null) {
-            AlertDialog.Builder(this._activity)
+        else if (file is Directory && FileOrFolder.fromPath(path) is Directory) {
+            return AlertDialog.Builder(this._activity)
                 .setTitle(titleResource)
                 .setMessage(R.string.mergeConfirmation)
-                .setPositiveButton(R.string.yes, {_, _ -> callback()})
-                .setNegativeButton(R.string.no, {_, _ ->})
-                .show()
+                .showAsync(R.string.yes, R.string.no)
         }
         else {
-            //This will be called if the destination doesn't exist yet (in which case we don't need to ask for confirmation), or if trying to overwrite a file with a folder or vice-versa (in which case the copy/move function will fail anyway).
-            callback()
+            // This will be called if the destination doesn't exist yet (in which case we don't need to ask for confirmation), or if trying to overwrite a file with a folder or vice-versa (in which case the copy/move function will fail anyway).
+            return true
         }
     }
 }

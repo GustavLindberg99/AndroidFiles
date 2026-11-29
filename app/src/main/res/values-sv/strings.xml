@@ -146,4 +146,5 @@
     <string name="fileDoesNotExist">Filen \'%s\' finns inte.</string>
     <string name="cannotSelectDirectory">Du måste välja en fil, inte en mapp.</string>
     <string name="targetMustBeOnSameDrive">Genvägens mål måste vara på samma SD-kort som genvägen.</string>
+    <string name="failedToOpen">Kunde inte öppna filen.</string>
 </resources>

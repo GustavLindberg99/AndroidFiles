@@ -12,11 +12,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.flexbox.FlexboxLayout
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Directory
+import io.github.gustavlindberg99.files.file.FileOrFolder
 import io.github.gustavlindberg99.files.preferences.Icon
 import io.github.gustavlindberg99.files.preferences.Icon.Companion.getIconExtra
 import io.github.gustavlindberg99.files.preferences.Icon.Companion.putExtra
 import java.nio.file.Paths
+import androidx.core.view.isEmpty
+import io.github.gustavlindberg99.files.file.Directory
 
 /**
  * An activity to select an icon.
@@ -60,10 +62,11 @@ class IconSelectorActivity : AppCompatActivity() {
             val relativePathRoot = this._relativePathRoot
             val path =
                 if (relativePathRoot == null) file.absolutePath()
-                else Paths.get(relativePathRoot).relativize(file.path()).toString()
+                else Paths.get(relativePathRoot).relativize(Paths.get(file.absolutePath()))
+                    .toString()
             val workingDirectory =
                 if (relativePathRoot == null) null
-                else Directory.fromPath(relativePathRoot)
+                else FileOrFolder.fromPath(relativePathRoot) as? Directory
             displayIcons(listOf(Icon("$path,0", workingDirectory)))
         })
         val iconGroupSelector: RadioGroup =
@@ -72,7 +75,7 @@ class IconSelectorActivity : AppCompatActivity() {
             when (checkedId) {
                 R.id.IconSelectorActivity_builtInIcon -> displayIcons(Icon.builtInIcons())
                 R.id.IconSelectorActivity_iconFromApp -> displayIcons(Icon.allAppIcons())
-                R.id.IconSelectorActivity_iconFromFile -> this._iconList.removeAllViews()    //Only remove all views here, the rest is handled in the onClickListener (which should be run any time the radio button is clicked, even if it's already selected)
+                R.id.IconSelectorActivity_iconFromFile -> this._iconList.removeAllViews()    // Only remove all views here, the rest is handled in the onClickListener (which should be run any time the radio button is clicked, even if it's already selected)
             }
         }
         this.findViewById<RadioButton>(R.id.IconSelectorActivity_iconFromFile).setOnClickListener {
@@ -100,7 +103,7 @@ class IconSelectorActivity : AppCompatActivity() {
             }
             this._iconList.addView(view)
         }
-        if (this._iconList.childCount == 0) {
+        if (this._iconList.isEmpty()) {
             Toast.makeText(this, R.string.fileContainsNoIcons, Toast.LENGTH_SHORT).show()
         }
     }

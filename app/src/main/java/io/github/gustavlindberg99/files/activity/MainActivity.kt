@@ -4,13 +4,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.filesystem.Archive
-import io.github.gustavlindberg99.files.filesystem.Drive
-import io.github.gustavlindberg99.files.filesystem.FileOrFolder
-import io.github.gustavlindberg99.files.filesystem.Folder
-import io.github.gustavlindberg99.files.filesystem.GeneralFile
-import io.github.gustavlindberg99.files.filesystem.LnkFile
-import io.github.gustavlindberg99.files.filesystem.UrlFile
+import io.github.gustavlindberg99.files.file.Archive
+import io.github.gustavlindberg99.files.file.Drive
+import io.github.gustavlindberg99.files.file.FileOrFolder
+import io.github.gustavlindberg99.files.file.Folder
+import io.github.gustavlindberg99.files.file.LnkFile
+import io.github.gustavlindberg99.files.file.UrlFile
 import org.apache.commons.io.FileUtils
 import java.io.File
 import java.io.IOException
@@ -20,7 +19,7 @@ import java.net.URLDecoder
 /**
  * The main activity, in which the list of files is displayed.
  */
-class MainActivity: FileExplorerActivity(R.layout.activity_main) {
+class MainActivity : FileExplorerActivity(R.layout.activity_main) {
     protected override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -45,12 +44,10 @@ class MainActivity: FileExplorerActivity(R.layout.activity_main) {
      */
     private fun handleOpenFile(uri: Uri) {
         val path: String? = this.createTemporaryFileIfNeeded(uri)
-        val file: GeneralFile? =
+        val file: FileOrFolder? =
             if (path == null) null
-            else LnkFile.fromPath(path)
-                ?: UrlFile.fromPath(path)
-                ?: Archive.fromPath(path)
-        if (file == null) {
+            else FileOrFolder.fromPath(path)
+        if (file !is Archive && file !is LnkFile && file !is UrlFile) {
             Toast.makeText(
                 this,
                 String.format(
@@ -80,7 +77,7 @@ class MainActivity: FileExplorerActivity(R.layout.activity_main) {
         val decodedUriPath: String = URLDecoder.decode(uriPath, "UTF-8")
         val inputStream: InputStream = this.contentResolver.openInputStream(uri) ?: return null
 
-        //If it corresponds to a file, just return the path to that file
+        // If it corresponds to a file, just return the path to that file
         val internalStorageFolder = Drive.internalStorageFolder()
         for (fileAtRoot in internalStorageFolder.files()) {
             val fileNameRegex = Regex("(^|/|:)" + Regex.escape(fileAtRoot.name()) + "(/|$)")
@@ -99,7 +96,7 @@ class MainActivity: FileExplorerActivity(R.layout.activity_main) {
             }
         }
 
-        //If it doesn't correspond to a file, create a temporary file and return the temporary file's path
+        // If it doesn't correspond to a file, create a temporary file and return the temporary file's path
         try {
             val tempFile = File.createTempFile(
                 "openedFile",

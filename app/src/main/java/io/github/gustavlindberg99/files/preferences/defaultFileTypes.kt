@@ -9,12 +9,12 @@ import java.io.IOException
  * Checks no file types have been set yet, and if they haven't, sets the file types that the app should know of by default.
  */
 public fun initializeDefaultFileTypes() {
-    //If there already are file types available, the app has already been initialized in which case there's no need to do anything
+    // If there already are file types available, the app has already been initialized in which case there's no need to do anything
     if (FileType.getAll().isNotEmpty()) {
         return
     }
 
-    //Initialize the file types
+    // Initialize the file types
     val lnk = FileType("lnk")
     lnk.description = App.context.getString(R.string.shortcut)
     lnk.alwaysShowExt = false
@@ -94,17 +94,18 @@ public fun initializeDefaultFileTypes() {
         videoType.icon = Icon.shell32Icon(313)
     }
 
-    //Create default files for the New menu
+    // Create default files for the New menu
     val newMenuDir = App.context.getExternalFilesDir(null)?.resolve("newmenu")
     if (newMenuDir != null) {
         newMenuDir.mkdirs()
         for (fileName in App.context.assets.list("newmenu") ?: arrayOf()) {
             try {
-                val inputStream = App.context.assets.open("newmenu/$fileName")
-                FileUtils.copyInputStreamToFile(inputStream, newMenuDir.resolve(fileName))
+                App.context.assets.open("newmenu/$fileName").use { inputStream ->
+                    FileUtils.copyInputStreamToFile(inputStream, newMenuDir.resolve(fileName))
+                }
             }
             catch (_: IOException) {
-                //Ignore, just continue with the next file
+                // Ignore, just continue with the next file
             }
         }
     }

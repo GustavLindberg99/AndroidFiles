@@ -79,11 +79,11 @@ class AppInfo(public val packageName: String) {
             return result
         }
 
-    override fun equals(other: Any?): Boolean {
+    public override fun equals(other: Any?): Boolean {
         return other is AppInfo && this.packageName == other.packageName
     }
 
-    override fun hashCode(): Int {
+    public override fun hashCode(): Int {
         return this.packageName.hashCode()
     }
 

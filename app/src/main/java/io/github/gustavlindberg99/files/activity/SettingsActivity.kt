@@ -3,9 +3,7 @@ package io.github.gustavlindberg99.files.activity
 import android.app.AlertDialog
 import android.content.DialogInterface
 import android.content.Intent
-import android.content.res.Resources
 import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
 import android.text.method.LinkMovementMethod
 import android.util.TypedValue
@@ -14,14 +12,16 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.text.HtmlCompat
+import androidx.core.util.TypedValueCompat.dpToPx
 import io.github.gustavlindberg99.files.BuildConfig
 import io.github.gustavlindberg99.files.preferences.Preferences
 import io.github.gustavlindberg99.files.R
+import androidx.core.net.toUri
 
 /**
  * The settings activity.
  */
-class SettingsActivity: AppCompatActivity() {
+class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
@@ -30,14 +30,14 @@ class SettingsActivity: AppCompatActivity() {
         val showHiddenFilesSwitch: SwitchCompat =
             this.findViewById(R.id.SettingsActivity_showHiddenFiles)
         showHiddenFilesSwitch.isChecked = Preferences.showHiddenFiles
-        showHiddenFilesSwitch.setOnCheckedChangeListener {_, isChecked: Boolean ->
+        showHiddenFilesSwitch.setOnCheckedChangeListener { _, isChecked: Boolean ->
             Preferences.showHiddenFiles = isChecked
         }
 
         val showFileExtensionsSwitch: SwitchCompat =
             this.findViewById(R.id.SettingsActivity_showFileExtensions)
         showFileExtensionsSwitch.isChecked = Preferences.showFileExtensions
-        showFileExtensionsSwitch.setOnCheckedChangeListener {_, isChecked: Boolean ->
+        showFileExtensionsSwitch.setOnCheckedChangeListener { _, isChecked: Boolean ->
             Preferences.showFileExtensions = isChecked
         }
 
@@ -49,7 +49,7 @@ class SettingsActivity: AppCompatActivity() {
         this.findViewById<Button>(R.id.SettingsActivity_helpButton).setOnClickListener {
             val browserIntent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://github.com/GustavLindberg99/AndroidFiles/blob/master/README.md")
+                "https://github.com/GustavLindberg99/AndroidFiles/blob/master/README.md".toUri()
             )
             startActivity(browserIntent)
         }
@@ -57,7 +57,7 @@ class SettingsActivity: AppCompatActivity() {
         this.findViewById<Button>(R.id.SettingsActivity_feedbackButton).setOnClickListener {
             val browserIntent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://github.com/GustavLindberg99/AndroidFiles/issues")
+                "https://github.com/GustavLindberg99/AndroidFiles/issues".toUri()
             )
             startActivity(browserIntent)
         }
@@ -81,19 +81,20 @@ class SettingsActivity: AppCompatActivity() {
                     value.data,
                     this.resources.displayMetrics
                 )
-                textView.setPadding(padding, dpToPx(8.0), padding, 0)
+                textView.setPadding(
+                    padding,
+                    dpToPx(8f, this.resources.displayMetrics).toInt(),
+                    padding,
+                    0
+                )
             }
             textView.movementMethod = LinkMovementMethod.getInstance()
             AlertDialog.Builder(this)
                 .setTitle(R.string.about)
                 .setView(textView)
-                .setPositiveButton(R.string.ok, {_: DialogInterface?, _: Int ->})
+                .setPositiveButton(R.string.ok, { _: DialogInterface?, _: Int -> })
                 .create()
                 .show()
         }
-    }
-
-    private fun dpToPx(dp: Double): Int {
-        return (dp * Resources.getSystem().displayMetrics.density + 0.5).toInt()
     }
 }
