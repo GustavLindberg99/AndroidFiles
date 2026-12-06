@@ -69,10 +69,7 @@ class LnkFile(
         else if (target == null) {
             Toast.makeText(
                 activity,
-                String.format(
-                    activity.getString(R.string.targetDoesNotExist),
-                    lnk.resolveTarget()
-                ),
+                activity.getString(R.string.targetDoesNotExist, lnk.resolveTarget()),
                 Toast.LENGTH_SHORT
             ).show()
         }

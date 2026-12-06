@@ -19,9 +19,9 @@ abstract class FileSystem {
     public abstract override fun toString(): String
 
     /**
-     * Gets the path of the file system's root.
+     * Gets the absolute path of the file system's root.
      *
-     * @return The path of the file system's root, with a trailing slash.
+     * @return The absolute path of the file system's root, with a trailing slash.
      */
     public abstract fun root(): String
 

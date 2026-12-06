@@ -2,6 +2,7 @@ package io.github.gustavlindberg99.files.activity
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.EditText
 import android.widget.ImageButton
@@ -44,7 +45,7 @@ class PropertiesActivity : AppCompatActivity() {
         val path = this.intent?.getStringExtra(FILE_PATH)
         val file = if (path == null) null else FileOrFolder.fromPath(path)
         if (file == null) {
-            Toast.makeText(this, R.string.couldNotViewProperties, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.failedToViewProperties, Toast.LENGTH_LONG).show()
             this.finish()
             return
         }
@@ -72,12 +73,10 @@ class PropertiesActivity : AppCompatActivity() {
                     }
                 }
                 catch (e: IOException) {
+                    Log.w(this.javaClass.name, e.message, e)
                     Toast.makeText(
                         this,
-                        String.format(
-                            this.getString(R.string.couldNotRename),
-                            e.message ?: this.getString(R.string.unknownError)
-                        ),
+                        this.getString(R.string.failedToRename, file.name(), newName),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -100,14 +99,8 @@ class PropertiesActivity : AppCompatActivity() {
                     iconButton.setImageDrawable(icon.drawable)
                 }
                 catch (e: IOException) {
-                    Toast.makeText(
-                        this,
-                        String.format(
-                            this.getString(R.string.couldNotChangeIcon),
-                            e.message ?: this.getString(R.string.unknownError)
-                        ),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Log.w(this.javaClass.name, e.message, e)
+                    Toast.makeText(this, R.string.failedToChangeIcon, Toast.LENGTH_LONG).show()
                 }
             })
             iconButton.setOnClickListener {
@@ -138,8 +131,8 @@ class PropertiesActivity : AppCompatActivity() {
         val typeRow: TextView = this.findViewById(R.id.PropertiesActivity_typeRow)
         val typeString =
             if (this._file.extension().isEmpty()) this._file.typeName()
-            else String.format("%s (.%s)", this._file.typeName(), this._file.extension())
-        typeRow.text = String.format(this.getString(R.string.type), typeString)
+            else "${this._file.typeName()} (.${this._file.extension()})"
+        typeRow.text = this.getString(R.string.type, typeString)
     }
 
     /**
@@ -151,13 +144,12 @@ class PropertiesActivity : AppCompatActivity() {
         val file = this._file
         if (file is GeneralFile) {
             val size = file.size()
-            sizeRow.text =
-                String.format(this.getString(R.string.size), fileSizeToString(size), size)
+            sizeRow.text = this.getString(R.string.size, fileSizeToString(size), size)
             contentsRow.visibility = View.GONE
         }
         else if (file is Drive) {
-            sizeRow.text = String.format(
-                this.getString(R.string.freeDiskSpace),
+            sizeRow.text = this.getString(
+                R.string.freeDiskSpace,
                 fileSizeToString(file.freeDiskSpace()),
                 fileSizeToString(file.totalDiskSpace())
             )
@@ -167,13 +159,13 @@ class PropertiesActivity : AppCompatActivity() {
                 val allFilesAndFolders = file.recursiveFiles()
                 val allFiles = allFilesAndFolders.filterIsInstance<GeneralFile>()
                 val size = allFiles.sumOf { it.size() }
-                sizeRow.text = String.format(
-                    this.getString(R.string.size),
+                sizeRow.text = this.getString(
+                    R.string.size,
                     fileSizeToString(size),
                     size
                 )
-                contentsRow.text = String.format(
-                    this.getString(R.string.contents),
+                contentsRow.text = this.getString(
+                    R.string.contents,
                     allFiles.size,
                     allFilesAndFolders.size - allFiles.size
                 )
@@ -193,8 +185,8 @@ class PropertiesActivity : AppCompatActivity() {
             this.findViewById(R.id.PropertiesActivity_compressedSizeRow)
         val compressedSize = (this._file as? GeneralFile)?.compressedSize()
         if (compressedSize != null) {
-            compressedSizeRow.text = String.format(
-                this.getString(R.string.compressedSize),
+            compressedSizeRow.text = this.getString(
+                R.string.compressedSize,
                 fileSizeToString(compressedSize),
                 compressedSize
             )
@@ -212,8 +204,8 @@ class PropertiesActivity : AppCompatActivity() {
             this.findViewById(R.id.PropertiesActivity_lastModifiedRow)
         val lastModified: FileTime? = this._file.lastModified()
         if (this._file !is ThisPhoneFolder && lastModified != null) {
-            lastModifiedRow.text = String.format(
-                this.getString(R.string.lastModified),
+            lastModifiedRow.text = this.getString(
+                R.string.lastModified,
                 DateFormat.getDateInstance().format(lastModified.toMillis())
             )
         }
@@ -229,13 +221,10 @@ class PropertiesActivity : AppCompatActivity() {
         val targetRow: TextView = this.findViewById(R.id.PropertiesActivity_targetRow)
         val file = this._file
         if (file is LnkFile) {
-            targetRow.text = String.format(
-                this.getString(R.string.target),
-                file.target()?.absolutePath()
-            )
+            targetRow.text = this.getString(R.string.target, file.target()?.absolutePath())
         }
         else if (file is UrlFile) {
-            targetRow.text = String.format(this.getString(R.string.target), file.targetUrl())
+            targetRow.text = this.getString(R.string.target, file.targetUrl())
         }
         else {
             targetRow.visibility = View.GONE
@@ -256,34 +245,18 @@ class PropertiesActivity : AppCompatActivity() {
                 try {
                     if (isChecked) {
                         if (!nomediaFile.delete()) {
-                            throw IOException(
-                                String.format(
-                                    this.getString(R.string.failedToDelete),
-                                    nomediaFile.absolutePath
-                                )
-                            )
+                            throw IOException("Failed to delete ${nomediaFile.absolutePath}")
                         }
                     }
                     else {
                         if (!nomediaFile.createNewFile()) {
-                            throw IOException(
-                                String.format(
-                                    this.getString(R.string.failedToCreateFile),
-                                    nomediaFile.absolutePath
-                                )
-                            )
+                            throw IOException("Failed to create file ${nomediaFile.absolutePath}")
                         }
                     }
                 }
                 catch (e: IOException) {
-                    Toast.makeText(
-                        this,
-                        String.format(
-                            this.getString(R.string.nomediaError),
-                            e.message ?: this.getString(R.string.unknownError)
-                        ),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Log.w(this.javaClass.name, e.message, e)
+                    Toast.makeText(this, R.string.nomediaError, Toast.LENGTH_LONG).show()
                     mediaFolderSwitch.isChecked = !isChecked
                 }
             }

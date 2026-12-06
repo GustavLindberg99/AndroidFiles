@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.util.Log
 import android.widget.Toast
 import io.github.gustavlindberg99.files.preferences.FileType
 import io.github.gustavlindberg99.files.activity.OpenWithTrigger
@@ -59,14 +60,8 @@ open class GeneralFile(
             this.fileObject()
         }
         catch (e: IOException) {
-            Toast.makeText(
-                activity,
-                String.format(
-                    activity.getString(R.string.couldNotOpen),
-                    e.message ?: activity.getString(R.string.unknownError)
-                ),
-                Toast.LENGTH_LONG
-            ).show()
+            Log.w(this.javaClass.name, e.message, e)
+            Toast.makeText(activity, R.string.failedToOpen, Toast.LENGTH_LONG).show()
             return
         }
         val intent = openFileIntent(file, editable = this._fileSystem is LocalFileSystem)
@@ -89,14 +84,8 @@ open class GeneralFile(
             this.fileObject()
         }
         catch (e: IOException) {
-            Toast.makeText(
-                activity,
-                String.format(
-                    activity.getString(R.string.couldNotOpen),
-                    e.message ?: activity.getString(R.string.unknownError)
-                ),
-                Toast.LENGTH_LONG
-            ).show()
+            Log.w(this.javaClass.name, e.message, e)
+            Toast.makeText(activity, R.string.failedToOpen, Toast.LENGTH_LONG).show()
             return
         }
         val componentName = ComponentName(activity, OpenWithTrigger::class.java)

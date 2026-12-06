@@ -36,8 +36,7 @@ class FileType(public val extension: String) {
         public fun getAll(): List<FileType> {
             return listOf(FILE_TYPE_DESCRIPTIONS, ALWAYS_SHOW_EXT, OPEN_WITH, ICON_PATH)
                 .asSequence()
-                .map { App.context.getSharedPreferences(it, Context.MODE_PRIVATE).all.keys }
-                .flatten()
+                .flatMap { App.context.getSharedPreferences(it, Context.MODE_PRIVATE).all.keys }
                 .sorted()
                 .distinct()
                 .map { FileType(it) }
@@ -58,8 +57,8 @@ class FileType(public val extension: String) {
             .getSharedPreferences(FILE_TYPE_DESCRIPTIONS, AppCompatActivity.MODE_PRIVATE)
             .getString(this.extension.lowercase(), null)
             ?: if (this.extension.isEmpty()) App.context.getString(R.string.file)
-            else String.format(
-                App.context.getString(R.string.defaultFileTypeDescription),
+            else App.context.getString(
+                R.string.defaultFileTypeDescription,
                 this.extension.uppercase()
             )
         set(value) = App.context
@@ -73,7 +72,7 @@ class FileType(public val extension: String) {
             val preferences = App.context
                 .getSharedPreferences(ALWAYS_SHOW_EXT, AppCompatActivity.MODE_PRIVATE)
             if (!preferences.contains(this.extension.lowercase()) && this.openWith() != null) {
-                //If the file type is known by the system but not by this app, add it and don't show the extension
+                // If the file type is known by the system but not by this app, add it and don't show the extension
                 this.alwaysShowExt = false
                 return false
             }
@@ -135,12 +134,12 @@ class FileType(public val extension: String) {
      * @return The app that's supposed to open this file type, or null if no app is set.
      */
     public fun openWith(): AppInfo? {
-        //If the file has no extension, openWith is always null
+        // If the file has no extension, openWith is always null
         if (this.extension.isEmpty()) {
             return null
         }
 
-        //First try to fetch the info directly from the system
+        // First try to fetch the info directly from the system
         val file =
             File(Environment.getExternalStorageDirectory().toString() + "/." + this.extension)
         val intent = openFileIntent(file)
@@ -149,24 +148,24 @@ class FileType(public val extension: String) {
             ?.activityInfo?.packageName
 
         if (packageName == null || packageName == "android" || (packageName == BuildConfig.APPLICATION_ID && this.extension.lowercase() !in filesOpenableWithThisApp)) {
-            //If the system didn't provide any info, it might be because it has been cleared, in which case we should use the info cached by this app
+            // If the system didn't provide any info, it might be because it has been cleared, in which case we should use the info cached by this app
             packageName = App.context
                 .getSharedPreferences(OPEN_WITH, AppCompatActivity.MODE_PRIVATE)
                 .getString(this.extension.lowercase(), null)
 
             if (packageName == null || (packageName == BuildConfig.APPLICATION_ID && this.extension.lowercase() !in filesOpenableWithThisApp)) {
-                //If it still doesn't work and we know this app itself can open the file, then it probably is this app
+                // If it still doesn't work and we know this app itself can open the file, then it probably is this app
                 if (this.extension.lowercase() in filesOpenableWithThisApp) {
                     packageName = BuildConfig.APPLICATION_ID
                 }
-                //If we still haven't found anything, there isn't any app that can open the file
+                // If we still haven't found anything, there isn't any app that can open the file
                 else {
                     return null
                 }
             }
         }
         else {
-            //If the system found an app that can open this file, cache it in case it gets cleared for no reason
+            // If the system found an app that can open this file, cache it in case it gets cleared for no reason
             this.cacheOpenWith(packageName)
         }
 

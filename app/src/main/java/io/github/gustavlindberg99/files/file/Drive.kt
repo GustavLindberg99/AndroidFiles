@@ -50,11 +50,11 @@ class Drive(
     }
 
     public override suspend fun delete() {
-        throw IOException(App.context.getString(R.string.cannotDeleteSdCard))
+        throw IOException("SD cards can't be deleted")
     }
 
     public override suspend fun move(absoluteDestinationPath: String) {
-        throw IOException(App.context.getString(R.string.cannotMoveSdCard))
+        throw IOException("SD cards can't be moved")
     }
 
     /**

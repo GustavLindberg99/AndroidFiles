@@ -65,8 +65,8 @@ class SettingsActivity : AppCompatActivity() {
         this.findViewById<Button>(R.id.SettingsActivity_aboutButton).setOnClickListener {
             val textView = TextView(this)
             textView.text = HtmlCompat.fromHtml(
-                String.format(
-                    this.getString(R.string.aboutString),
+                this.getString(
+                    R.string.aboutString,
                     BuildConfig.VERSION_NAME,
                     "https://github.com/GustavLindberg99/AndroidFiles",
                     "https://github.com/GustavLindberg99/AndroidFiles/blob/master/LICENSE"

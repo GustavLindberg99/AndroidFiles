@@ -584,7 +584,7 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
         if (File(activity.currentFolder().absolutePath() + "/" + name).exists()) {
             Toast.makeText(
                 activity,
-                String.format(activity.getString(R.string.alreadyExists), name),
+                activity.getString(R.string.alreadyExists, name),
                 Toast.LENGTH_SHORT
             ).show()
             return false

@@ -2,6 +2,7 @@ package io.github.gustavlindberg99.files.activity
 
 import androidx.appcompat.app.AlertDialog
 import android.content.Intent
+import android.util.Log
 import android.view.ContextMenu
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
@@ -177,8 +178,8 @@ class ContextMenuBuilder(
             val result = AlertDialog.Builder(this._activity)
                 .setTitle(R.string.delete)
                 .setMessage(
-                    if (files.size == 1) String.format(
-                        this._activity.getString(R.string.deleteConfirmation),
+                    if (files.size == 1) this._activity.getString(
+                        R.string.deleteConfirmation,
                         files.first().baseName()
                     )
                     else this._activity.getString(R.string.multipleDeleteConfirmation)
@@ -191,13 +192,10 @@ class ContextMenuBuilder(
                         this._activity.refresh()
                     }
                     catch (e: IOException) {
+                        Log.w(this.javaClass.name, e.message, e)
                         Toast.makeText(
                             this._activity,
-                            String.format(
-                                this._activity.getString(R.string.couldNotDelete),
-                                file.name(),
-                                e.message ?: this._activity.getString(R.string.unknownError)
-                            ),
+                            this._activity.getString(R.string.failedToDelete, file.name()),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -227,12 +225,10 @@ class ContextMenuBuilder(
                     this._activity.refresh()
                 }
                 catch (e: IOException) {
+                    Log.w(this.javaClass.name, e.message, e)
                     Toast.makeText(
                         this._activity,
-                        String.format(
-                            this._activity.getString(R.string.couldNotRename),
-                            e.message ?: this._activity.getString(R.string.unknownError)
-                        ),
+                        this._activity.getString(R.string.failedToRename, file.name(), name),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -272,14 +268,9 @@ class ContextMenuBuilder(
                     }
                 }
                 catch (e: IOException) {
-                    Toast.makeText(
-                        this._activity,
-                        String.format(
-                            this._activity.getString(R.string.failedToCompress),
-                            e.message ?: this._activity.getString(R.string.unknownError)
-                        ),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Log.w(this.javaClass.name, e.message, e)
+                    Toast.makeText(this._activity, R.string.failedToCompress, Toast.LENGTH_LONG)
+                        .show()
                 }
                 this._activity.refresh()
             }
@@ -314,13 +305,10 @@ class ContextMenuBuilder(
                         this._activity.refresh()
                     }
                     catch (e: IOException) {
+                        Log.w(this.javaClass.name, e.message, e)
                         Toast.makeText(
                             this._activity,
-                            String.format(
-                                this._activity.getString(R.string.couldNotMove),
-                                file.baseName(),
-                                e.message ?: this._activity.getString(R.string.unknownError)
-                            ),
+                            this._activity.getString(R.string.failedToMove, file.baseName()),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -343,13 +331,10 @@ class ContextMenuBuilder(
                         this._activity.refresh()
                     }
                     catch (e: IOException) {
+                        Log.w(this.javaClass.name, e.message, e)
                         Toast.makeText(
                             this._activity,
-                            String.format(
-                                this._activity.getString(R.string.couldNotCopy),
-                                file.baseName(),
-                                e.message ?: this._activity.getString(R.string.unknownError)
-                            ),
+                            this._activity.getString(R.string.failedToCopy, file.baseName()),
                             Toast.LENGTH_LONG
                         ).show()
                     }

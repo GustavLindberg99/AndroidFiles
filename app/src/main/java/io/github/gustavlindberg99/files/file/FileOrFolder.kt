@@ -136,6 +136,9 @@ interface FileOrFolder {
          * @throws IllegalArgumentException if the path is not an absolute path or is not valid.
          */
         public fun fromPath(absolutePath: String): FileOrFolder? {
+            if (absolutePath == "/") {
+                return ThisPhoneFolder
+            }
             val fileSystem = FileSystem.fromPath(absolutePath)
             val relativePath = fileSystem.getRelativePath(absolutePath)
             return fileSystem.fileFromPath(relativePath)

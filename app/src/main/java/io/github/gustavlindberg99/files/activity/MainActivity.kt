@@ -5,16 +5,11 @@ import android.os.Bundle
 import android.widget.Toast
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.file.Archive
-import io.github.gustavlindberg99.files.file.Drive
 import io.github.gustavlindberg99.files.file.FileOrFolder
 import io.github.gustavlindberg99.files.file.Folder
 import io.github.gustavlindberg99.files.file.LnkFile
 import io.github.gustavlindberg99.files.file.UrlFile
-import org.apache.commons.io.FileUtils
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.net.URLDecoder
+import io.github.gustavlindberg99.files.utils.uriToFile
 
 /**
  * The main activity, in which the list of files is displayed.
@@ -43,71 +38,15 @@ class MainActivity : FileExplorerActivity(R.layout.activity_main) {
      * @param uri   The URI to open.
      */
     private fun handleOpenFile(uri: Uri) {
-        val path: String? = this.createTemporaryFileIfNeeded(uri)
-        val file: FileOrFolder? =
-            if (path == null) null
-            else FileOrFolder.fromPath(path)
+        val file: FileOrFolder? = uriToFile(this, uri)
         if (file !is Archive && file !is LnkFile && file !is UrlFile) {
-            Toast.makeText(
-                this,
-                String.format(
-                    this.getString(R.string.couldNotOpen),
-                    this.getString(R.string.formatNotSupported)
-                ),
-                Toast.LENGTH_SHORT
-            ).show()
+            Toast.makeText(this, R.string.formatNotSupported, Toast.LENGTH_SHORT).show()
         }
         else {
             file.open(this)
         }
         if (file !is Folder && (file !is LnkFile || file.target() !is Folder)) {
             this.finish()
-        }
-    }
-
-    /**
-     * If the URI doesn't correspond to a file in the file system, creates a temporary file for it from an input stream.
-     *
-     * @param uri   The URI to read the file or input stream from.
-     *
-     * @return If the URI corresponds to a file in the file system, returns the path of that file, otherwise returns the path to a temporary file with the same contents as the input stream at the URI. If the URI is invalid, returns null.
-     */
-    private fun createTemporaryFileIfNeeded(uri: Uri): String? {
-        val uriPath: String = uri.path ?: return null
-        val decodedUriPath: String = URLDecoder.decode(uriPath, "UTF-8")
-        val inputStream: InputStream = this.contentResolver.openInputStream(uri) ?: return null
-
-        // If it corresponds to a file, just return the path to that file
-        val internalStorageFolder = Drive.internalStorageFolder()
-        for (fileAtRoot in internalStorageFolder.files()) {
-            val fileNameRegex = Regex("(^|/|:)" + Regex.escape(fileAtRoot.name()) + "(/|$)")
-            for (path in listOf(uriPath, decodedUriPath)) {
-                for (match in fileNameRegex.findAll(path)) {
-                    val startIndex = match.range.first + (match.groups[1]?.value?.length ?: 0)
-                    val fileSystemPath =
-                        internalStorageFolder.absolutePath() + "/" + path.substring(startIndex)
-                    if (File(fileSystemPath).readBytes() contentEquals inputStream.readBytes()) {
-                        return fileSystemPath
-                    }
-                    else {
-                        inputStream.reset()
-                    }
-                }
-            }
-        }
-
-        // If it doesn't correspond to a file, create a temporary file and return the temporary file's path
-        try {
-            val tempFile = File.createTempFile(
-                "openedFile",
-                "." + File(uriPath).extension,
-                this.cacheDir
-            )
-            FileUtils.copyInputStreamToFile(inputStream, tempFile)
-            return tempFile.absolutePath
-        }
-        catch (_: IOException) {
-            return null
         }
     }
 }

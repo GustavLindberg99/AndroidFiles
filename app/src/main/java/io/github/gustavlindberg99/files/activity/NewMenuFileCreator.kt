@@ -1,5 +1,6 @@
 package io.github.gustavlindberg99.files.activity
 
+import android.util.Log
 import android.widget.Toast
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.file.FileOrFolder
@@ -60,15 +61,8 @@ class NewMenuFileCreator(private val _activity: FileExplorerActivity) {
             this.copyOrCreateEmpty(FileType("url"), fileToCopy)
         }
         catch (e: IOException) {
-            Toast.makeText(
-                this._activity,
-                String.format(
-                    this._activity.getString(R.string.couldNotCreate),
-                    "",
-                    e.message ?: this._activity.getString(R.string.unknownError)
-                ),
-                Toast.LENGTH_LONG
-            ).show()
+            Log.w(this.javaClass.name, e.message, e)
+            Toast.makeText(this._activity, R.string.failedToCreate, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -90,10 +84,10 @@ class NewMenuFileCreator(private val _activity: FileExplorerActivity) {
                 this._activity.currentFolder().absolutePath() + "/" + name + extension
             try {
                 if (name.contains("/")) {
-                    throw IOException(this._activity.getString(R.string.slashNotAllowed))
+                    throw IOException("File or folder names may not contain the '/' character")
                 }
                 if (FileOrFolder.fromPath(absolutePath) != null) {
-                    throw IOException(this._activity.getString(R.string.fileAlreadyExists))
+                    throw IOException("A file with that name already exists")
                 }
                 if (fileType == null) {
                     this._activity.currentFolder().createEmptyDirectory(name)
@@ -111,15 +105,8 @@ class NewMenuFileCreator(private val _activity: FileExplorerActivity) {
                 this._activity.refresh()
             }
             catch (e: IOException) {
-                Toast.makeText(
-                    this._activity,
-                    String.format(
-                        this._activity.getString(R.string.couldNotCreate),
-                        name,
-                        e.message ?: this._activity.getString(R.string.unknownError)
-                    ),
-                    Toast.LENGTH_LONG
-                ).show()
+                Log.w(this.javaClass.name, e.message, e)
+                Toast.makeText(this._activity, R.string.failedToCreate, Toast.LENGTH_LONG).show()
             }
         }
     }

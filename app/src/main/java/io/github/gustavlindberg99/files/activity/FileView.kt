@@ -13,6 +13,7 @@ import io.github.gustavlindberg99.files.file.Drive
 import io.github.gustavlindberg99.files.file.FileOrFolder
 import io.github.gustavlindberg99.files.file.GeneralFile
 import io.github.gustavlindberg99.files.utils.fileSizeToString
+import androidx.core.view.isVisible
 
 /**
  * A view representing a file or folder. The file must be set after creating the view object.
@@ -21,17 +22,17 @@ import io.github.gustavlindberg99.files.utils.fileSizeToString
  * @param attrSet       Not used by this class, passed directly to the FrameLayout constructor.
  * @param defStyleAttr  Not used by this class, passed directly to the FrameLayout constructor.
  */
-class FileView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int):
+class FileView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int) :
     FrameLayout(context, attrSet, defStyleAttr) {
     private lateinit var _file: FileOrFolder
 
-    private val _selectedMarker: View by lazy {this.findViewById(R.id.FileView_selectedMarker)}
-    private val _iconView: ImageView by lazy {this.findViewById(R.id.FileView_fileIcon)}
-    private val _nameView: TextView by lazy {this.findViewById(R.id.FileView_fileName)}
-    private val _typeView: TextView by lazy {this.findViewById(R.id.FileView_fileType)}
+    private val _selectedMarker: View by lazy { this.findViewById(R.id.FileView_selectedMarker) }
+    private val _iconView: ImageView by lazy { this.findViewById(R.id.FileView_fileIcon) }
+    private val _nameView: TextView by lazy { this.findViewById(R.id.FileView_fileName) }
+    private val _typeView: TextView by lazy { this.findViewById(R.id.FileView_fileType) }
 
-    public constructor(context: Context): this(context, null, 0)
-    public constructor(context: Context, attrSet: AttributeSet?): this(context, attrSet, 0)
+    public constructor(context: Context) : this(context, null, 0)
+    public constructor(context: Context, attrSet: AttributeSet?) : this(context, attrSet, 0)
 
     init {
         View.inflate(context, R.layout.view_file, this)
@@ -45,7 +46,7 @@ class FileView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int):
      * True if the file is selected, false otherwise.
      */
     public var fileSelected: Boolean
-        get() = this._selectedMarker.visibility == View.VISIBLE
+        get() = this._selectedMarker.isVisible
         set(value) {
             if (value) {
                 this._selectedMarker.visibility = View.VISIBLE
@@ -70,17 +71,13 @@ class FileView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int):
             this._nameView.text = file.baseName()
 
             this._typeView.text = when (file) {
-                is Drive -> String.format(
-                    this.context.getString(R.string.freeDiskSpace),
+                is Drive -> this.context.getString(
+                    R.string.freeDiskSpace,
                     fileSizeToString(file.freeDiskSpace()),
                     fileSizeToString(file.totalDiskSpace())
                 )
 
-                is GeneralFile -> String.format(
-                    "%s, %s",
-                    file.typeName(),
-                    fileSizeToString(file.size())
-                )
+                is GeneralFile -> "${file.typeName()}, ${fileSizeToString(file.size())}"
 
                 else -> file.typeName()
             }

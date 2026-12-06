@@ -17,7 +17,7 @@ import io.github.gustavlindberg99.files.preferences.FileType
  *
  * The FILE_TYPES extra can be passed to this activity's intent. If it is, the user will be shown a list of file types to filter. It should be passed as Array<Bundle<FILE_TYPE_DESCRIPTION: String, FILE_TYPE_EXTENSIONS: Array<String>>.
  */
-class OpenActivity: BrowseActivity() {
+class OpenActivity : BrowseActivity() {
     companion object {
         public const val FILE_TYPES = "fileTypes"
         public const val FILE_TYPE_DESCRIPTION = "fileTypeDescription"
@@ -47,10 +47,7 @@ class OpenActivity: BrowseActivity() {
                     if (selectedFile == null) {
                         Toast.makeText(
                             activity,
-                            String.format(
-                                activity.getString(R.string.fileDoesNotExist),
-                                absolutePath
-                            ),
+                            activity.getString(R.string.fileDoesNotExist, absolutePath),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -69,14 +66,14 @@ class OpenActivity: BrowseActivity() {
     protected override val finishButtonText = R.string.open
 
     protected override val fileTypeInputItems by lazy {
-        //Suppress deprecation warnings because getParcelableArrayExtra is deprecated but the new way isn't available until API level 33
+        // Suppress deprecation warnings because getParcelableArrayExtra is deprecated but the new way isn't available until API level 33
         @Suppress("DEPRECATION")
         this.intent.getParcelableArrayExtra(FILE_TYPES)
             ?.filterIsInstance<Bundle>()
             ?.map {
                 (it.getString(FILE_TYPE_DESCRIPTION) ?: return@map null) to
-                (it.getStringArray(FILE_TYPE_EXTENSIONS)?.map {ext -> FileType(ext)}
-                    ?: return@map null)
+                    (it.getStringArray(FILE_TYPE_EXTENSIONS)?.map { ext -> FileType(ext) }
+                        ?: return@map null)
             }?.filterNotNull() ?: listOf()
     }
 

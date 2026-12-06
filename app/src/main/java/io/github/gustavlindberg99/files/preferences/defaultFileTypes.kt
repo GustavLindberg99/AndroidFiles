@@ -55,10 +55,8 @@ public fun initializeDefaultFileTypes() {
 
     for (archiveExtension in listOf("zip", "tar", "7z")) {
         val archiveType = FileType(archiveExtension)
-        archiveType.description = String.format(
-            App.context.getString(R.string.archiveFormat),
-            archiveExtension.uppercase()
-        )
+        archiveType.description =
+            App.context.getString(R.string.archiveFormat, archiveExtension.uppercase())
         archiveType.alwaysShowExt = false
         archiveType.showInNewMenu = true
         archiveType.icon = Icon.imageresIcon(165)
@@ -66,30 +64,24 @@ public fun initializeDefaultFileTypes() {
 
     for (imageExtension in listOf("png", "jpg", "jpeg", "gif", "bmp", "heic", "hif", "svg")) {
         val imageType = FileType(imageExtension)
-        imageType.description = String.format(
-            App.context.getString(R.string.imageFormat),
-            imageExtension.uppercase()
-        )
+        imageType.description =
+            App.context.getString(R.string.imageFormat, imageExtension.uppercase())
         imageType.alwaysShowExt = false
         imageType.icon = Icon.shell32Icon(311)
     }
 
     for (audioExtension in listOf("mp3", "m4a", "wma")) {
         val audioType = FileType(audioExtension)
-        audioType.description = String.format(
-            App.context.getString(R.string.audioFormat),
-            audioExtension.uppercase()
-        )
+        audioType.description =
+            App.context.getString(R.string.audioFormat, audioExtension.uppercase())
         audioType.alwaysShowExt = false
         audioType.icon = Icon.shell32Icon(116)
     }
 
     for (videoExtension in listOf("mp4", "m4v", "wmv", "mkv")) {
         val videoType = FileType(videoExtension)
-        videoType.description = String.format(
-            App.context.getString(R.string.videoFormat),
-            videoExtension.uppercase()
-        )
+        videoType.description =
+            App.context.getString(R.string.videoFormat, videoExtension.uppercase())
         videoType.alwaysShowExt = false
         videoType.icon = Icon.shell32Icon(313)
     }

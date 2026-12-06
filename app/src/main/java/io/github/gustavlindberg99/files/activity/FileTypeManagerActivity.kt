@@ -57,7 +57,7 @@ class FileTypeManagerActivity : AppCompatActivity() {
         }
 
         this._fileTypeDescription.addTextChangedListener {
-            if (this._fileTypeDescription.hasFocus()) {    //Only update the description if the user types something, not if the text is set programmatically when selecting a new file type
+            if (this._fileTypeDescription.hasFocus()) {    // Only update the description if the user types something, not if the text is set programmatically when selecting a new file type
                 this._selectedFileType?.description = this._fileTypeDescription.text.toString()
             }
         }
@@ -99,7 +99,7 @@ class FileTypeManagerActivity : AppCompatActivity() {
      */
     private fun selectFileType(selectedFileType: FileType) {
         this._fileTypeExtension.text = selectedFileType.extension
-        this._fileTypeDescription.clearFocus()    //Otherwise the line below will call the text changed listener and copy the newly selected file type's description to the deselected file type
+        this._fileTypeDescription.clearFocus()    // Otherwise the line below will call the text changed listener and copy the newly selected file type's description to the deselected file type
         this._fileTypeDescription.setText(selectedFileType.description)
         this._alwaysShowExt.isChecked = selectedFileType.alwaysShowExt
         this._showInNewMenu.isChecked = selectedFileType.showInNewMenu
@@ -207,8 +207,8 @@ class FileTypeManagerActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.deleteFileType)
             .setMessage(
-                String.format(
-                    this.getString(R.string.deleteFileTypeConfirmation),
+                this.getString(
+                    R.string.deleteFileTypeConfirmation,
                     fileTypeToDelete.extension
                 )
             )

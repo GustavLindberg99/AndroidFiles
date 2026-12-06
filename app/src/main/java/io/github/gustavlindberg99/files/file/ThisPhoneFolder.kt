@@ -82,18 +82,18 @@ object ThisPhoneFolder : Folder {
     }
 
     public override suspend fun delete() {
-        throw IOException(App.context.getString(R.string.cannotDeleteThisPhoneFolder))
+        throw IOException("The \"This phone\" folder can't be deleted")
     }
 
     public override suspend fun move(absoluteDestinationPath: String) {
-        throw IOException(App.context.getString(R.string.cannotMoveThisPhoneFolder))
+        throw IOException("The \"This phone\" folder can't be moved")
     }
 
     public override suspend fun rename(newName: String) {
-        throw IOException(App.context.getString(R.string.cannotRenameThisPhoneFolder))
+        throw IOException("The \"This phone\" folder can't be renamed")
     }
 
     public override suspend fun copyTo(absoluteDestinationPath: String) {
-        throw IOException(App.context.getString(R.string.cannotCopyThisPhoneFolder))
+        throw IOException("The \"This phone\" folder can't be copied")
     }
 }

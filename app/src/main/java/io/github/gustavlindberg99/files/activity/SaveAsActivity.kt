@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
@@ -11,6 +12,7 @@ import com.github.gustavlindberg99.androidsuspendutils.launch
 import com.github.gustavlindberg99.androidsuspendutils.withContext
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.preferences.FileType
+import io.github.gustavlindberg99.files.utils.getFileNameFromUri
 import kotlinx.coroutines.NonCancellable
 import org.apache.commons.validator.routines.UrlValidator
 import java.io.File
@@ -23,18 +25,7 @@ import java.io.InputStream
 class SaveAsActivity : BrowseActivity() {
     private lateinit var _inputStream: InputStream
     private var _uri: Uri? = null
-
-    private val _fileType: FileType? by lazy {
-        val uri = this._uri
-        val extension =
-            // If we're saving an internet shortcut by sharing a web page, the extension is always .url
-            if (uri == null) "url"
-            // If we're saving a file, find that file's extension
-            else MimeTypeMap.getSingleton()
-                .getExtensionFromMimeType(this.contentResolver.getType(uri))
-        if (extension.isNullOrEmpty()) null
-        else FileType(extension)
-    }
+    private var _fileType: FileType? = null
 
     protected override val finishButtonText = R.string.save
 
@@ -52,22 +43,44 @@ class SaveAsActivity : BrowseActivity() {
             ?: @Suppress("DEPRECATION") this.intent.getParcelableExtra(Intent.EXTRA_STREAM)
         val text: String? = this.intent.getStringExtra("android.intent.extra.TEXT")
         val title: String? = this.intent.getStringExtra("android.intent.extra.TITLE")
-        val uriPath: String? = uri?.path
-        val inputStream = if (uri == null) null else this.contentResolver.openInputStream(uri)
-        if ((uriPath == null || inputStream == null) && (text == null || !UrlValidator.getInstance()
-                .isValid(text))
-        ) {
+        val inputStream =
+            if (uri == null) null
+            else try {
+                this.contentResolver.openInputStream(uri)
+            }
+            catch (e: Exception) {
+                // A common bug in apps is that they request to open a file without giving the receiving app permissions to do so
+                Log.e(this.javaClass.name, e.message, e)
+                Toast.makeText(this, R.string.saveAsOpenFailed, Toast.LENGTH_LONG).show()
+                return
+            }
+
+        if (uri != null && inputStream != null) {
+            // If the URI was provided, it's a URI to the file that should be saved.
+            this._uri = uri
+            this._inputStream = inputStream
+            val fileName: String = getFileNameFromUri(this, uri)
+                ?: title
+                ?: this.getString(R.string.file)
+            val extension =
+                if (fileName.contains(".")) fileName.split(".").last()
+                else MimeTypeMap.getSingleton()
+                    .getExtensionFromMimeType(this.contentResolver.getType(uri)) ?: ""
+            this._fileType = if (extension == "") null else FileType(extension)
+            val baseName = fileName.removeSuffix(".$extension")
+            this.setFileNameInputText(baseName)
+        }
+        else if (text != null && UrlValidator.getInstance().isValid(text)) {
+            // If the text was provided and corresponds to a valid URL, we're saving an internet shortcut that was obtained by sharing a web page.
+            this._uri = null
+            this._inputStream = "[InternetShortcut]\nURL=$text".byteInputStream()
+            this._fileType = FileType("url")
+            this.setFileNameInputText(this.getString(R.string.createNew) + " " + this.getString(R.string.internetShortcut))
+        }
+        else {
             Toast.makeText(this, R.string.saveAsFileMissing, Toast.LENGTH_SHORT).show()
             this.finish()
-            return
         }
-
-        this._uri = uri
-        this._inputStream = inputStream ?: "[InternetShortcut]\nURL=$text".byteInputStream()
-
-        val fileName: String = uriPath?.split("/")?.last() ?: title
-        ?: (this.getString(R.string.createNew) + " " + this.getString(R.string.internetShortcut))
-        this.setFileNameInputText(fileName)
     }
 
     protected override fun finishButtonListener(fileBaseName: String) {
@@ -95,7 +108,7 @@ class SaveAsActivity : BrowseActivity() {
         else if (destinationFile.isDirectory) {
             Toast.makeText(
                 this,
-                String.format(this.getString(R.string.entryBothFileAndDirectory), fileName),
+                this.getString(R.string.entryBothFileAndDirectory, fileName),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -116,14 +129,8 @@ class SaveAsActivity : BrowseActivity() {
             }
         }
         catch (e: IOException) {
-            Toast.makeText(
-                this,
-                String.format(
-                    this.getString(R.string.couldNotSave),
-                    e.message ?: this.getString(R.string.unknownError)
-                ),
-                Toast.LENGTH_LONG
-            ).show()
+            Log.w(this.javaClass.name, e.message, e)
+            Toast.makeText(this, R.string.failedToSave, Toast.LENGTH_LONG).show()
         }
         this.finish()
     }
