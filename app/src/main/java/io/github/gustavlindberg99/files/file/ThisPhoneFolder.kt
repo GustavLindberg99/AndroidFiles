@@ -50,18 +50,20 @@ object ThisPhoneFolder : Folder {
         return false
     }
 
-    public override fun files(): Set<FileOrFolder> {
+    public override fun files(): Collection<FileOrFolder> {
         return LocalFileSystem
             .sdCardPaths()
             .map { Drive(LocalFileSystem, it.removePrefix("/")) }
-            .toSet()
     }
 
     public override suspend fun createEmptyDirectory(relativePath: String) {
         throw IOException("Cannot create a directory in the \"This phone\" folder")
     }
 
-    public override suspend fun writeInputStreamToFile(inputStream: InputStream, relativePath: String) {
+    public override suspend fun writeInputStreamToFile(
+        inputStream: InputStream,
+        relativePath: String
+    ) {
         throw IOException("Cannot create a file in the \"This phone\" folder")
     }
 
@@ -77,11 +79,23 @@ object ThisPhoneFolder : Folder {
         return null
     }
 
+    public override fun originalLocation(): String? {
+        return null
+    }
+
+    public override fun deletionDate(): FileTime? {
+        return null
+    }
+
     public override fun drive(): Drive? {
         return null
     }
 
     public override suspend fun delete() {
+        this.deletePermanently()
+    }
+
+    public override suspend fun deletePermanently() {
         throw IOException("The \"This phone\" folder can't be deleted")
     }
 

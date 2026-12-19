@@ -21,6 +21,7 @@ import io.github.gustavlindberg99.files.file.FileWithCustomIcon
 import io.github.gustavlindberg99.files.file.GeneralFile
 import io.github.gustavlindberg99.files.file.LnkFile
 import io.github.gustavlindberg99.files.file.ThisPhoneFolder
+import io.github.gustavlindberg99.files.file.Trash
 import io.github.gustavlindberg99.files.file.UrlFile
 import io.github.gustavlindberg99.files.utils.fileSizeToString
 import kotlinx.coroutines.NonCancellable
@@ -58,6 +59,8 @@ class PropertiesActivity : AppCompatActivity() {
         this.initializeCompressedSize()
         this.initializeLastModified()
         this.initializeTarget()
+        this.initializeOriginalLocation()
+        this.initializeDeletionDate()
         this.initializeMediaFolder()
     }
 
@@ -119,7 +122,7 @@ class PropertiesActivity : AppCompatActivity() {
      */
     private fun initializeFileName() {
         this._fileName.setText(this._file.name())
-        if (this._file is ThisPhoneFolder || this._file is Drive) {
+        if (this._file is ThisPhoneFolder || this._file is Drive || this._file is Trash) {
             this._fileName.isEnabled = false
         }
     }
@@ -206,7 +209,7 @@ class PropertiesActivity : AppCompatActivity() {
         if (this._file !is ThisPhoneFolder && lastModified != null) {
             lastModifiedRow.text = this.getString(
                 R.string.lastModified,
-                DateFormat.getDateInstance().format(lastModified.toMillis())
+                DateFormat.getDateTimeInstance().format(lastModified.toMillis())
             )
         }
         else {
@@ -228,6 +231,39 @@ class PropertiesActivity : AppCompatActivity() {
         }
         else {
             targetRow.visibility = View.GONE
+        }
+    }
+
+    /**
+     * Initializes the row containing the trashed file's original location.
+     */
+    private fun initializeOriginalLocation() {
+        val originalLocationRow: TextView =
+            this.findViewById(R.id.PropertiesActivity_originalLocationRow)
+        val originalLocation = this._file.originalLocation()
+        if (originalLocation != null) {
+            originalLocationRow.text = this.getString(R.string.originalLocation, originalLocation)
+        }
+        else {
+            originalLocationRow.visibility = View.GONE
+        }
+    }
+
+    /**
+     * Initializes the row containing the trashed file's deletion date.
+     */
+    private fun initializeDeletionDate() {
+        val deletionDateRow: TextView =
+            this.findViewById(R.id.PropertiesActivity_deletionDateRow)
+        val deletionDate = this._file.deletionDate()
+        if (deletionDate != null) {
+            deletionDateRow.text = this.getString(
+                R.string.deletionDate,
+                DateFormat.getDateTimeInstance().format(deletionDate.toMillis())
+            )
+        }
+        else {
+            deletionDateRow.visibility = View.GONE
         }
     }
 

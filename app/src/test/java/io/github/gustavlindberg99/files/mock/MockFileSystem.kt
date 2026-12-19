@@ -3,14 +3,20 @@ package io.github.gustavlindberg99.files.mock
 import io.github.gustavlindberg99.files.file.Directory
 import io.github.gustavlindberg99.files.file.FileOrFolder
 import io.github.gustavlindberg99.files.file.Folder
-import io.github.gustavlindberg99.files.filesystem.FileSystem
+import io.github.gustavlindberg99.files.filesystem.FileSystemWithMove
+import io.github.gustavlindberg99.files.filesystem.TrashFileSystem
 import org.apache.commons.io.FileExistsException
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.nio.file.attribute.FileTime
 import java.util.concurrent.TimeUnit
 
-class MockFileSystem : FileSystem() {
+class MockFileSystem : FileSystemWithMove() {
+    companion object {
+        public const val TRASH_NAME = "trash"
+    }
+
     public val mockedLastModified: FileTime = FileTime.from(10, TimeUnit.MILLISECONDS)
 
     private val _files = mutableMapOf<String, File?>(
@@ -18,10 +24,10 @@ class MockFileSystem : FileSystem() {
         "archive.tar" to null,
         "archive.zip" to null,
         "example.com.url" to null,
-        "misleading.zip/file in folder.txt" to null
+        "misleading.zip/-file in folder.txt" to null
     )
 
-    private val _emptyDirectories = mutableSetOf<String>()
+    private val _emptyDirectories = mutableSetOf<String>(TRASH_NAME)
 
     public override fun equals(other: Any?): Boolean {
         return this === other
@@ -56,12 +62,11 @@ class MockFileSystem : FileSystem() {
         )
     }
 
-    public override fun filesInDirectory(directoryPath: String): Set<FileOrFolder> {
+    public override fun filesInDirectory(directoryPath: String): Collection<FileOrFolder> {
         return this._files.keys
             .filter { directoryPath == "" || it.startsWith("$directoryPath/") }
             .map { it.removePrefix("$directoryPath/").split("/").first() }
             .mapNotNull { this.fileFromPath(if (directoryPath == "") it else "$directoryPath/$it") }
-            .toSet()
     }
 
     public override fun parentFolder(childPath: String): Folder? {
@@ -90,7 +95,7 @@ class MockFileSystem : FileSystem() {
     }
 
     public override suspend fun writeToFile(vararg files: Pair<InputStream, String>) {
-        for ((inputStream, relativePath) in files) {
+        for ([inputStream, relativePath] in files) {
             if (relativePath in this._emptyDirectories) {
                 throw FileExistsException("Attempting to write to existing directory")
             }
@@ -119,6 +124,45 @@ class MockFileSystem : FileSystem() {
                     this._emptyDirectories.add(parentDirectory)
                 }
             }
+        }
+    }
+
+    public override fun trashFileSystem(): TrashFileSystem {
+        return TrashFileSystem(this, TRASH_NAME)
+    }
+
+    public override fun moveFile(originalRelativePath: String, destinationRelativePath: String) {
+        if (originalRelativePath == destinationRelativePath) {
+            return
+        }
+        val filesInDirectory = this._files.filter { it.key.startsWith("$originalRelativePath/") }
+        if (filesInDirectory.isNotEmpty()) {
+            if (this._files.contains(destinationRelativePath)) {
+                throw FileExistsException("Attempting to create a directory at a path with an existing file")
+            }
+            for ((key, value) in filesInDirectory) {
+                val newKey =
+                    destinationRelativePath + "/" + key.removePrefix("$originalRelativePath/")
+                this._files[newKey] = value
+                this._files.remove(key)
+            }
+        }
+        else if (originalRelativePath in this._files) {
+            if (destinationRelativePath in this._emptyDirectories) {
+                throw FileExistsException("Attempting to write to existing directory")
+            }
+            this._files[destinationRelativePath] = this._files[originalRelativePath]
+            this._files.remove(originalRelativePath)
+        }
+        else if (originalRelativePath in this._emptyDirectories) {
+            if (this._files.contains(destinationRelativePath)) {
+                throw FileExistsException("Attempting to create a directory at a path with an existing file")
+            }
+            this._emptyDirectories.add(destinationRelativePath)
+            this._emptyDirectories.remove(originalRelativePath)
+        }
+        else {
+            throw FileNotFoundException("File $originalRelativePath does not exist")
         }
     }
 }

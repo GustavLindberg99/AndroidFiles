@@ -12,10 +12,13 @@ import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.file.Directory
 import io.github.gustavlindberg99.files.file.Drive
 import io.github.gustavlindberg99.files.file.FileOrFolder
+import io.github.gustavlindberg99.files.file.FileWithFileSystem
 import io.github.gustavlindberg99.files.file.Folder
 import io.github.gustavlindberg99.files.file.GeneralFile
 import io.github.gustavlindberg99.files.file.LnkFile
 import io.github.gustavlindberg99.files.file.ThisPhoneFolder
+import io.github.gustavlindberg99.files.file.Trash
+import io.github.gustavlindberg99.files.filesystem.TrashFileSystem
 import io.github.gustavlindberg99.files.preferences.FileType
 import io.github.gustavlindberg99.files.preferences.Preferences
 import java.io.File
@@ -43,7 +46,8 @@ class ContextMenuBuilder(
         val selectedFiles = this._activity.selectedFiles()
 
         if (destination == null) {
-            if (selectedFiles.isEmpty() && this._activity.currentFolder() !is ThisPhoneFolder) {
+            val currentFolder = this._activity.currentFolder()
+            if (selectedFiles.isEmpty() && currentFolder is FileWithFileSystem && currentFolder.fileSystem !is TrashFileSystem) {
                 this.addNewMenu()
             }
             if (selectedFiles.size == 1) {
@@ -53,7 +57,7 @@ class ContextMenuBuilder(
                 }
             }
             if (selectedFiles.isEmpty()) {
-                if (this._activity.currentFolder() in Preferences.pinnedFolders) {
+                if (currentFolder in Preferences.pinnedFolders) {
                     this.addUnpinMenuItem()
                 }
                 else {
@@ -69,19 +73,29 @@ class ContextMenuBuilder(
                 }
             }
             if (!selectedFiles.isEmpty() && selectedFiles.all { it !is Drive && it !is ThisPhoneFolder }) {
-                this.addDeleteMenuItem()
+                val title =
+                    if (selectedFiles.all { it is Trash }) R.string.emptyTrash
+                    else R.string.delete
+                this.addDeleteMenuItem(title)
             }
-            if (selectedFiles.size == 1 && selectedFiles.first() !is Drive) {
+            val inTrash =
+                selectedFiles.any { it is FileWithFileSystem && it.fileSystem is TrashFileSystem }
+            if (selectedFiles.size == 1 && selectedFiles.first() !is Drive && selectedFiles.first() !is Trash && !inTrash) {
                 this.addRenameMenuItem()
             }
-            if (!selectedFiles.isEmpty() && this._activity.currentFolder() !is ThisPhoneFolder) {
+            if (selectedFiles.isNotEmpty() && selectedFiles.all { it.originalLocation() != null }) {
+                this.addRestoreMenuItem()
+            }
+            if (!selectedFiles.isEmpty() && currentFolder !is ThisPhoneFolder && !inTrash) {
                 this.addCompressMenu()
             }
             this.addPropertiesMenuItem()
         }
         else if (destination is Folder) {
             this.addMoveHereMenuItem(destination)
-            this.addCopyHereMenuItem(destination)
+            if (destination !is Trash) {
+                this.addCopyHereMenuItem(destination)
+            }
             this._menu.add(R.string.cancel)
         }
         else if (destination is LnkFile) {
@@ -171,21 +185,23 @@ class ContextMenuBuilder(
 
     /**
      * Adds a menu item allowing to delete the selected file(s).
+     *
+     * @param title A string resource for the title of the menu item
      */
-    private fun addDeleteMenuItem() {
-        this._menu.add(R.string.delete).setOnMenuItemClickListenerAsync(this._activity) {
+    private fun addDeleteMenuItem(title: Int) {
+        this._menu.add(title).setOnMenuItemClickListenerAsync(this._activity) {
             val files = this._activity.selectedFiles()
-            val result = AlertDialog.Builder(this._activity)
+            val userHasConfirmed = AlertDialog.Builder(this._activity)
                 .setTitle(R.string.delete)
                 .setMessage(
-                    if (files.size == 1) this._activity.getString(
+                    if (files.size == 1 && files.first() !is Trash) this._activity.getString(
                         R.string.deleteConfirmation,
                         files.first().baseName()
                     )
                     else this._activity.getString(R.string.multipleDeleteConfirmation)
                 )
                 .showAsync(R.string.yes, R.string.no)
-            if (result) {
+            if (userHasConfirmed) {
                 for (file in files) {
                     try {
                         file.delete()
@@ -237,6 +253,33 @@ class ContextMenuBuilder(
     }
 
     /**
+     * Adds a menu item allowing to restore the selected file.
+     */
+    private fun addRestoreMenuItem() {
+        this._menu.add(R.string.restore).setOnMenuItemClickListenerAsync(this._activity) {
+            for (file in this._activity.selectedFiles()) {
+                try {
+                    val originalLocation = file.originalLocation()
+                        ?: throw IOException("Cannot find original location")
+                    file.move(originalLocation)
+                    this._activity.refresh()
+                }
+                catch (e: IOException) {
+                    Log.w(this.javaClass.name, e.message, e)
+                    Toast.makeText(
+                        this._activity,
+                        this._activity.getString(
+                            R.string.failedToMove,
+                            file.baseName()
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    /**
      * Adds a submenu allowing to compress the selected files and folders.
      */
     private fun addCompressMenu() {
@@ -245,8 +288,9 @@ class ContextMenuBuilder(
         for (extension in listOf("zip", "tar", "7z")) {
             val menuItem = compressMenu.add(FileType(extension).description)
             menuItem.setOnMenuItemClickListenerAsync(this._activity) {
-                val archiveBaseName = this._activity.selectedFiles().firstOrNull()?.baseName()
-                    ?: return@setOnMenuItemClickListenerAsync
+                val archiveBaseName =
+                    this._activity.selectedFiles().firstOrNull()?.baseName()
+                        ?: return@setOnMenuItemClickListenerAsync
                 var archiveName = "$archiveBaseName.$extension"
                 var duplicateCounter = 2
                 while (File(archiveName).exists()) {
@@ -255,10 +299,11 @@ class ContextMenuBuilder(
                 }
                 try {
                     // Create an empty archive
-                    App.context.assets.open("newmenu/$extension.$extension").use { inputStream ->
-                        this._activity.currentFolder()
-                            .writeInputStreamToFile(inputStream, archiveName)
-                    }
+                    App.context.assets.open("newmenu/$extension.$extension")
+                        .use { inputStream ->
+                            this._activity.currentFolder()
+                                .writeInputStreamToFile(inputStream, archiveName)
+                        }
                     // Add the files to the archive
                     for (file in this._activity.selectedFiles()) {
                         val absoluteDestinationPath =
@@ -269,7 +314,11 @@ class ContextMenuBuilder(
                 }
                 catch (e: IOException) {
                     Log.w(this.javaClass.name, e.message, e)
-                    Toast.makeText(this._activity, R.string.failedToCompress, Toast.LENGTH_LONG)
+                    Toast.makeText(
+                        this._activity,
+                        R.string.failedToCompress,
+                        Toast.LENGTH_LONG
+                    )
                         .show()
                 }
                 this._activity.refresh()
@@ -284,7 +333,8 @@ class ContextMenuBuilder(
         this._menu.add(R.string.properties).setOnMenuItemClickListener {
             val intent = Intent(this._activity, PropertiesActivity::class.java)
             val file =
-                this._activity.selectedFiles().firstOrNull() ?: this._activity.currentFolder()
+                this._activity.selectedFiles().firstOrNull()
+                    ?: this._activity.currentFolder()
             intent.putExtra(PropertiesActivity.FILE_PATH, file.absolutePath())
             this._refreshLauncher.launch(intent)
             return@setOnMenuItemClickListener true
@@ -308,7 +358,10 @@ class ContextMenuBuilder(
                         Log.w(this.javaClass.name, e.message, e)
                         Toast.makeText(
                             this._activity,
-                            this._activity.getString(R.string.failedToMove, file.baseName()),
+                            this._activity.getString(
+                                R.string.failedToMove,
+                                file.baseName()
+                            ),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -334,7 +387,10 @@ class ContextMenuBuilder(
                         Log.w(this.javaClass.name, e.message, e)
                         Toast.makeText(
                             this._activity,
-                            this._activity.getString(R.string.failedToCopy, file.baseName()),
+                            this._activity.getString(
+                                R.string.failedToCopy,
+                                file.baseName()
+                            ),
                             Toast.LENGTH_LONG
                         ).show()
                     }

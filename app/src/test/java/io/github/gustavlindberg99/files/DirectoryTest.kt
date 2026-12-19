@@ -7,11 +7,11 @@ import junitparams.JUnitParamsRunner
 import junitparams.Parameters
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 @RunWith(JUnitParamsRunner::class)
 class DirectoryTest : TestBase() {
@@ -72,6 +72,6 @@ class DirectoryTest : TestBase() {
         assertFailsWith<IOException> {
             original.copyTo(destination)
         }
-        assertTrue(FileOrFolder.fromPath(destination) is GeneralFile)
+        assertIs<GeneralFile>(FileOrFolder.fromPath(destination))
     }
 }

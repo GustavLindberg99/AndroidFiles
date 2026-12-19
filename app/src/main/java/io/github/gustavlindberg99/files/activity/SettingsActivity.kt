@@ -41,6 +41,12 @@ class SettingsActivity : AppCompatActivity() {
             Preferences.showFileExtensions = isChecked
         }
 
+        val useTrashSwitch: SwitchCompat = this.findViewById(R.id.SettingsActivity_useTrash)
+        useTrashSwitch.isChecked = Preferences.useTrash
+        useTrashSwitch.setOnCheckedChangeListener { _, isChecked: Boolean ->
+            Preferences.useTrash = isChecked
+        }
+
         this.findViewById<Button>(R.id.SettingsActivity_fileTypesButton).setOnClickListener {
             val intent = Intent(this, FileTypeManagerActivity::class.java)
             this.startActivity(intent)

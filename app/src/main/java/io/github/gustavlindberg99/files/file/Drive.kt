@@ -13,13 +13,13 @@ import java.io.IOException
 /**
  * Represents a drive (i.e. the internal storage or an external SD card).
  *
- * @param _fileSystem   The file system that this directory is in.
+ * @param fileSystem    The file system that this directory is in.
  * @param _relativePath The path of this directory relative to the root of the file system.
  */
 class Drive(
-    private val _fileSystem: FileSystem,
+    fileSystem: FileSystem,
     private val _relativePath: String
-) : Directory(_fileSystem, _relativePath) {
+) : Directory(fileSystem, _relativePath) {
     public override fun name(): String {
         if (this.isInternalStorage()) {
             return App.context.getString(R.string.internalStorage)
@@ -50,11 +50,19 @@ class Drive(
     }
 
     public override suspend fun delete() {
+        this.deletePermanently()
+    }
+
+    public override suspend fun deletePermanently() {
         throw IOException("SD cards can't be deleted")
     }
 
     public override suspend fun move(absoluteDestinationPath: String) {
         throw IOException("SD cards can't be moved")
+    }
+
+    public override suspend fun copyTo(absoluteDestinationPath: String) {
+        throw IOException("Drives can't be copied")
     }
 
     /**

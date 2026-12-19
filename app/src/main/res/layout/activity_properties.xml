@@ -90,6 +90,22 @@
                 android:textSize="18sp"
                 android:text="@string/target"/>
 
+            <TextView
+                android:id="@+id/PropertiesActivity_originalLocationRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/textColor"
+                android:textSize="18sp"
+                android:text="@string/originalLocation"/>
+
+            <TextView
+                android:id="@+id/PropertiesActivity_deletionDateRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/textColor"
+                android:textSize="18sp"
+                android:text="@string/deletionDate"/>
+
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/PropertiesActivity_mediaFolderSwitch"
                 android:layout_width="wrap_content"

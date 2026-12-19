@@ -22,19 +22,23 @@ import java.io.InputStream
 /**
  * Represents any file (but not directories).
  *
- * @param _fileSystem   The file system that this file is in.
+ * @param fileSystem    The file system that this file is in.
  * @param _relativePath The path of this file relative to the root of the file system.
  */
 open class GeneralFile(
-    private val _fileSystem: FileSystem,
+    fileSystem: FileSystem,
     private val _relativePath: String
-) : FileWithFileSystem(_fileSystem, _relativePath) {
+) : FileWithFileSystem(fileSystem, _relativePath) {
     public override fun baseName(): String {
         if (Preferences.showFileExtensions || this.fileType().alwaysShowExt) {
             return this.name()
         }
         else {
-            return File(this.absolutePath()).nameWithoutExtension.ifEmpty { this.name() }
+            return this.name()
+                .split(".")
+                .dropLast(1)
+                .joinToString(".")
+                .ifEmpty { this.name() }
         }
     }
 
@@ -48,7 +52,7 @@ open class GeneralFile(
 
     public override fun hidden(): Boolean {
         return (this.name().startsWith(".") || this.name() == "desktop.ini")
-            && this._fileSystem.supportsHiddenFiles()
+            && this.fileSystem.supportsHiddenFiles()
     }
 
     public override fun icon(): Drawable {
@@ -64,7 +68,7 @@ open class GeneralFile(
             Toast.makeText(activity, R.string.failedToOpen, Toast.LENGTH_LONG).show()
             return
         }
-        val intent = openFileIntent(file, editable = this._fileSystem is LocalFileSystem)
+        val intent = openFileIntent(file, editable = this.fileSystem is LocalFileSystem)
         activity.startActivity(intent)
     }
 
@@ -94,7 +98,7 @@ open class GeneralFile(
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
             PackageManager.DONT_KILL_APP
         )
-        val intent = openFileIntent(file, editable = this._fileSystem is LocalFileSystem)
+        val intent = openFileIntent(file, editable = this.fileSystem is LocalFileSystem)
         activity.startActivity(intent)
         activity.packageManager.setComponentEnabledSetting(
             componentName,
@@ -109,7 +113,7 @@ open class GeneralFile(
      * @return The file's size in bytes.
      */
     public fun size(): Long {
-        return this._fileSystem.fileSize(this._relativePath)
+        return this.fileSystem.fileSize(this._relativePath)
     }
 
     /**
@@ -118,8 +122,8 @@ open class GeneralFile(
      * @return The compressed size of this file, or null if it's not in an archive or if this information is unavailable.
      */
     public fun compressedSize(): Long? {
-        if (this._fileSystem is ArchiveFileSystem<*>) {
-            return this._fileSystem.compressedFileSize(this._relativePath)
+        if (this.fileSystem is ArchiveFileSystem<*>) {
+            return this.fileSystem.compressedFileSize(this._relativePath)
         }
         else {
             return null
@@ -143,7 +147,7 @@ open class GeneralFile(
      * @throws java.io.IOException if opening the file failed.
      */
     public fun fileObject(): File {
-        return this._fileSystem.fileObjectFromPath(this._relativePath)
+        return this.fileSystem.fileObjectFromPath(this._relativePath)
     }
 
     /**
@@ -154,7 +158,7 @@ open class GeneralFile(
      * @throws IOException if an I/O error occurs when reading or writing.
      */
     public fun inputStream(): InputStream {
-        return this._fileSystem.inputStreamFromPath(this._relativePath)
+        return this.fileSystem.inputStreamFromPath(this._relativePath)
     }
 
     /**
@@ -165,6 +169,6 @@ open class GeneralFile(
      * @throws IOException if an I/O error occurs when writing.
      */
     public suspend fun overwriteWith(inputStream: InputStream) {
-        this._fileSystem.writeToFile(inputStream to this._relativePath)
+        this.fileSystem.writeToFile(inputStream to this._relativePath)
     }
 }

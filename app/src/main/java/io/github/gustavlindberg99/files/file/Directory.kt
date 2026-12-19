@@ -17,13 +17,13 @@ import kotlin.io.path.absolutePathString
 /**
  * Represents any directory (i.e. not special folders).
  *
- * @param _fileSystem   The file system that this directory is in.
+ * @param fileSystem    The file system that this directory is in.
  * @param _relativePath The path of this directory relative to the root of the file system.
  */
 open class Directory(
-    private val _fileSystem: FileSystem,
+    fileSystem: FileSystem,
     private val _relativePath: String
-) : FileWithFileSystem(_fileSystem, _relativePath), Folder {
+) : FileWithFileSystem(fileSystem, _relativePath), Folder {
     public override fun baseName(): String {
         return this.name()
     }
@@ -37,22 +37,22 @@ open class Directory(
     }
 
     public override fun hidden(): Boolean {
-        return this.name().startsWith(".") && this._fileSystem.supportsHiddenFiles()
+        return this.name().startsWith(".") && this.fileSystem.supportsHiddenFiles()
     }
 
-    public override fun files(): Set<FileOrFolder> {
-        return this._fileSystem.filesInDirectory(this._relativePath)
+    public override fun files(): Collection<FileOrFolder> {
+        return this.fileSystem.filesInDirectory(this._relativePath)
     }
 
     public override suspend fun createEmptyDirectory(relativePath: String) {
-        this._fileSystem.createEmptyDirectory(this._relativePath + "/" + relativePath)
+        this.fileSystem.createEmptyDirectory(this._relativePath + "/" + relativePath)
     }
 
     public override suspend fun writeInputStreamToFile(
         inputStream: InputStream,
         relativePath: String
     ) {
-        this._fileSystem.writeToFile(inputStream to this._relativePath + "/" + relativePath)
+        this.fileSystem.writeToFile(inputStream to this._relativePath + "/" + relativePath)
     }
 
     public override fun icon(): Drawable {
@@ -84,7 +84,7 @@ open class Directory(
             destinationFileSystem.writeToFile(*files.toTypedArray())
         }
         finally {
-            for ((inputStream, _) in files) {
+            for ([inputStream, _] in files) {
                 inputStream.close()
             }
         }
@@ -127,7 +127,7 @@ open class Directory(
                 files++
             }
             else if (file is Directory) {
-                val (newSize, newFiles, newFolders) = file.contentsStatistics()
+                val [newSize, newFiles, newFolders] = file.contentsStatistics()
                 size += newSize
                 files += newFiles
                 folders += newFolders + 1
@@ -155,7 +155,7 @@ open class Directory(
      * @return True if it can be a media directory, false otherwise.
      */
     public fun canBeMediaDirectory(): Boolean {
-        if (this._fileSystem !is LocalFileSystem) {
+        if (this.fileSystem !is LocalFileSystem) {
             return false
         }
         val parentFolder = this.parentFolder()

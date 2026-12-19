@@ -17,16 +17,16 @@ import java.io.IOException
 /**
  * Represents a .lnk shortcut.
  *
- * @param _fileSystem   The file system that this directory is in.
+ * @param fileSystem    The file system that this directory is in.
  * @param _relativePath The path of this directory relative to the root of the file system.
  */
 class LnkFile(
-    private val _fileSystem: FileSystem,
+    fileSystem: FileSystem,
     private val _relativePath: String
-) : GeneralFile(_fileSystem, _relativePath) {
+) : GeneralFile(fileSystem, _relativePath) {
     private val _lnk: ShellLink? by lazy {
         try {
-            ShellLink(this._fileSystem.fileObjectFromPath(this._relativePath))
+            ShellLink(this.fileSystem.fileObjectFromPath(this._relativePath))
         }
         catch (_: IOException) {
             null

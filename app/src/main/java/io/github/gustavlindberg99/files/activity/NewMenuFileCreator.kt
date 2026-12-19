@@ -97,7 +97,7 @@ class NewMenuFileCreator(private val _activity: FileExplorerActivity) {
                         fileToCopy.copyTo(absolutePath)
                     }
                     else {
-                        this._activity.currentFolder().createEmptyFile(name)
+                        this._activity.currentFolder().createEmptyFile(name + extension)
                     }
                 }
 

@@ -85,6 +85,20 @@ interface FileOrFolder {
     public fun lastModified(): FileTime?
 
     /**
+     * If the file is trashed, gets the absolute path of its original location.
+     *
+     * @return The absolute path of the original location, or null if the file isn't trashed.
+     */
+    public fun originalLocation(): String?
+
+    /**
+     * If the file is trashed, gets its deletion date.
+     *
+     * @return The deletion date of the file, or null if the file isn't trashed.
+     */
+    public fun deletionDate(): FileTime?
+
+    /**
      * Gets the drive that this directory is on.
      *
      * @return The drive, or null if the drive wasn't found.
@@ -92,11 +106,18 @@ interface FileOrFolder {
     public fun drive(): Drive?
 
     /**
-     * Deletes this file or folder.
+     * Deletes this file or folder by moving it to the trash if possible, and otherwise deleting it permanently.
      *
      * @throws IOException if deleting failed.
      */
     public suspend fun delete()
+
+    /**
+     * Deletes this file or folder permanently.
+     *
+     * @throws IOException if deleting failed.
+     */
+    public suspend fun deletePermanently()
 
     /**
      * Moves this file or folder to the given absolute path.

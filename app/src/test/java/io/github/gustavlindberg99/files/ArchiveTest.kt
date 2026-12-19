@@ -6,10 +6,10 @@ import io.github.gustavlindberg99.files.file.FileOrFolder
 import io.github.gustavlindberg99.files.file.GeneralFile
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import kotlin.test.assertIs
 
 @RunWith(Parameterized::class)
 class ArchiveTest(private val archiveName: String) : TestBase() {
@@ -107,7 +107,7 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
         )
         assertEquals(expectedFiles, archive.files().map { it.absolutePath() }.toSet())
         val emptyDirectory = archive.files().find { it.name() == "empty directory" }
-        assertTrue(emptyDirectory is Directory)
+        assertIs<Directory>(emptyDirectory)
         val embeddedArchive = archive.files().find { it.name() == "embedded.zip" } as Archive
         assertEquals(
             setOf("/$archiveName/embedded.zip/hello2.txt"),
@@ -132,11 +132,11 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
         )
         assertEquals(expectedFiles, archive.files().map { it.absolutePath() }.toSet())
         val testDirectory = archive.files().find { it.name() == "test" }
-        assertTrue(testDirectory is Directory)
+        assertIs<Directory>(testDirectory)
 
         // Check that the other files have been left untouched
         val emptyDirectory = archive.files().find { it.name() == "empty directory" }
-        assertTrue(emptyDirectory is Directory)
+        assertIs<Directory>(emptyDirectory)
         val embeddedArchive = archive.files().find { it.name() == "embedded.zip" } as Archive
         assertEquals(
             setOf("/$archiveName/embedded.zip/hello2.txt"),
@@ -160,7 +160,7 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
         )
         assertEquals(expectedSubDirectoryFiles, directory.files().map { it.absolutePath() }.toSet())
         val testDirectory = directory.files().find { it.name() == "test" }
-        assertTrue(testDirectory is Directory)
+        assertIs<Directory>(testDirectory)
 
         // Check that the other files are still there and have been left untouched
         val expectedFiles = setOf(
@@ -171,7 +171,7 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
         )
         assertEquals(expectedFiles, archive.files().map { it.absolutePath() }.toSet())
         val emptyDirectory = archive.files().find { it.name() == "empty directory" }
-        assertTrue(emptyDirectory is Directory)
+        assertIs<Directory>(emptyDirectory)
         val embeddedArchive = archive.files().find { it.name() == "embedded.zip" } as Archive
         assertEquals(
             setOf("/$archiveName/embedded.zip/hello2.txt"),
@@ -201,7 +201,7 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
 
         // Check that the other files have been left untouched
         val emptyDirectory = archive.files().find { it.name() == "empty directory" }
-        assertTrue(emptyDirectory is Directory)
+        assertIs<Directory>(emptyDirectory)
         val embeddedArchive = archive.files().find { it.name() == "embedded.zip" } as Archive
         assertEquals(
             setOf("/$archiveName/embedded.zip/hello2.txt"),
@@ -237,7 +237,7 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
         )
         assertEquals(expectedFiles, archive.files().map { it.absolutePath() }.toSet())
         val emptyDirectory = archive.files().find { it.name() == "empty directory" }
-        assertTrue(emptyDirectory is Directory)
+        assertIs<Directory>(emptyDirectory)
         val embeddedArchive = archive.files().find { it.name() == "embedded.zip" } as Archive
         assertEquals(
             setOf("/$archiveName/embedded.zip/hello2.txt"),

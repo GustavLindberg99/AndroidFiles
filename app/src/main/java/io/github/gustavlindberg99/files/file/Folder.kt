@@ -16,7 +16,7 @@ interface Folder : FileOrFolder {
      *
      * @return The files and folders contained by this folder.
      */
-    public fun files(): Set<FileOrFolder>
+    public fun files(): Collection<FileOrFolder>
 
     /**
      * Creates an empty directory in this folder.

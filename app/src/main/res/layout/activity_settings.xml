@@ -36,6 +36,14 @@
                 android:textSize="18sp"
                 app:switchPadding="8dp"/>
 
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/SettingsActivity_useTrash"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/useTrash"
+                android:textSize="18sp"
+                app:switchPadding="8dp"/>
+
             <Button
                 android:id="@+id/SettingsActivity_fileTypesButton"
                 android:layout_width="wrap_content"

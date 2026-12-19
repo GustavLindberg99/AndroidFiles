@@ -8,11 +8,15 @@ import io.github.gustavlindberg99.files.file.Folder
 import io.github.gustavlindberg99.files.file.GeneralFile
 import io.github.gustavlindberg99.files.file.IcoFile
 import io.github.gustavlindberg99.files.file.LnkFile
+import io.github.gustavlindberg99.files.file.Trash
 import io.github.gustavlindberg99.files.file.UrlFile
 import java.io.File
 import java.io.InputStream
 import java.nio.file.attribute.FileTime
 
+/**
+ * A file system.
+ */
 abstract class FileSystem {
     public abstract override fun equals(other: Any?): Boolean
     public abstract override fun hashCode(): Int
@@ -61,7 +65,7 @@ abstract class FileSystem {
      *
      * @return All the files or folders contained in the parent folder, or null if the given path does not correspond to a directory (if it's an archive this function returns null).
      */
-    public abstract fun filesInDirectory(directoryPath: String): Set<FileOrFolder>
+    public abstract fun filesInDirectory(directoryPath: String): Collection<FileOrFolder>
 
     /**
      * Gets the parent folder of the file at the given path.
@@ -138,6 +142,17 @@ abstract class FileSystem {
     public abstract suspend fun deleteFile(vararg relativePaths: String)
 
     /**
+     * Gets the name of a file or folder from its relative path.
+     *
+     * @param relativePath  The path of the file or folder relative to the file system's root, without a leading slash.
+     *
+     * @return The name of the file or folder, including the extension.
+     */
+    public open fun nameFromPath(relativePath: String): String {
+        return relativePath.split("/").last()
+    }
+
+    /**
      * Gets a file or folder from a relative path.
      *
      * @param relativePath  The path of the file or folder relative to the file system's root, without a leading slash.
@@ -149,7 +164,15 @@ abstract class FileSystem {
             return null
         }
         else if (this.fileIsDirectory(relativePath)) {
-            return Directory(this, relativePath)
+            val trashFileSystem = this.trashFileSystem()
+            if (trashFileSystem != null
+                && relativePath == this.getRelativePath(trashFileSystem.root().removeSuffix("/"))
+            ) {
+                return Trash(trashFileSystem, "")
+            }
+            else {
+                return Directory(this, relativePath)
+            }
         }
         else when (relativePath.split(".").last().lowercase()) {
             "lnk" -> return LnkFile(this, relativePath)
@@ -158,6 +181,15 @@ abstract class FileSystem {
             "7z", "tar", "zip" -> return Archive(this, relativePath)
             else -> return GeneralFile(this, relativePath)
         }
+    }
+
+    /**
+     * Gets this file system's trash file system.
+     *
+     * @return The trash file system, or null if this file system doesn't have any trash.
+     */
+    public open fun trashFileSystem(): TrashFileSystem? {
+        return null
     }
 
     /**
@@ -171,6 +203,9 @@ abstract class FileSystem {
      */
     public fun getRelativePath(absolutePath: String): String {
         val root = this.root()
+        if (root == "$absolutePath/") {
+            return ""
+        }
         if (!absolutePath.startsWith(root)) {
             throw IllegalArgumentException("Path is not in correct file system ($absolutePath vs $root})")
         }
@@ -198,7 +233,14 @@ abstract class FileSystem {
             }
 
             if (lastArchiveIndex == -1) {
-                return App.rootFileSystem
+                val rootFileSystem = App.rootFileSystem
+                val trashFileSystem = rootFileSystem.trashFileSystem()
+                if (trashFileSystem != null && "$absolutePath/".startsWith(trashFileSystem.root())) {
+                    return trashFileSystem
+                }
+                else {
+                    return rootFileSystem
+                }
             }
             else {
                 val archiveAbsolutePath = folders.subList(0, lastArchiveIndex + 1).joinToString("/")

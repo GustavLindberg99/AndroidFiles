@@ -16,13 +16,13 @@ import androidx.core.net.toUri
 /**
  * Represents an internet shortcut.
  *
- * @param _fileSystem   The file system that this directory is in.
+ * @param fileSystem    The file system that this directory is in.
  * @param _relativePath The path of this directory relative to the root of the file system.
  */
 class UrlFile(
-    private val _fileSystem: FileSystem,
+    fileSystem: FileSystem,
     private val _relativePath: String
-) : GeneralFile(_fileSystem, _relativePath) {
+) : GeneralFile(fileSystem, _relativePath) {
     public override fun icon(): Drawable {
         val mainIcon = super.icon()
         val shortcutIcon = AppCompatResources.getDrawable(App.context, R.drawable.shortcut)
@@ -48,7 +48,7 @@ class UrlFile(
      */
     public fun targetUrl(): String {
         val ini = Ini()
-        this._fileSystem.inputStreamFromPath(this._relativePath).use { ini.load(it) }
+        this.fileSystem.inputStreamFromPath(this._relativePath).use { ini.load(it) }
         val url: Any? = ini.getValue("InternetShortcut", "URL")
         if (url !is String) {
             throw IOException("URL is missing or has the wrong type")

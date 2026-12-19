@@ -43,7 +43,7 @@ abstract class ArchiveFileSystem<ArchiveOutputStream : Closeable>(
         return false
     }
 
-    public override fun filesInDirectory(directoryPath: String): Set<FileOrFolder> {
+    public override fun filesInDirectory(directoryPath: String): Collection<FileOrFolder> {
         val result = mutableSetOf<FileOrFolder>()
         for (path in this.entryPaths()) {
             if (directoryPath != "" && !path.startsWith("$directoryPath/")) {

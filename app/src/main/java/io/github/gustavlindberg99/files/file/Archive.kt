@@ -37,7 +37,7 @@ class Archive(
         }
     }
 
-    public override fun files(): Set<FileOrFolder> {
+    public override fun files(): Collection<FileOrFolder> {
         return this.archiveFileSystem.filesInDirectory("")
     }
 

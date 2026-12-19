@@ -1,6 +1,9 @@
 package io.github.gustavlindberg99.files.filesystem
 
-abstract class FileSystemWithMove: FileSystem() {
+/**
+ * A file system that has a native move operation which is faster than just copying and deleting.
+ */
+abstract class FileSystemWithMove : FileSystem() {
     /**
      * Moves a file.
      *

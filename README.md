@@ -41,6 +41,10 @@ Some apps check if folders are media folders. For example, Google Photos only sh
 
 However, this app makes it easy to choose which folders are and aren't media folders: long-click twice on a folder, select Properties and select or deselect "Media folder". There's no need to create or delete `.nomedia` files manually. Also, since `.nomedia` starts with a dot, such files are hidden by default, allowing you to focus on files with actual content.
 
+### Trash
+
+By default, this app creates a trash folder in your local storage, and any deleted files are sent there. If you don't want that, you can disable the trash in the settings.
+
 ### Supported file types
 This app supports certain file types itself (meaning you don't need another app to open them).
 

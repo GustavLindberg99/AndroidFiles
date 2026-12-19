@@ -1,12 +1,17 @@
 package io.github.gustavlindberg99.files.filesystem
 
+import android.os.Environment
+import android.util.Log
 import com.github.gustavlindberg99.androidsuspendutils.withContext
 import io.github.gustavlindberg99.files.activity.App
 import io.github.gustavlindberg99.files.file.DesktopIniFile
+import io.github.gustavlindberg99.files.file.Directory
 import io.github.gustavlindberg99.files.file.DirectoryWithCustomIcon
 import io.github.gustavlindberg99.files.file.Drive
 import io.github.gustavlindberg99.files.file.FileOrFolder
 import io.github.gustavlindberg99.files.file.Folder
+import io.github.gustavlindberg99.files.file.GeneralFile
+import io.github.gustavlindberg99.files.preferences.Preferences
 import kotlinx.coroutines.Dispatchers
 import org.apache.commons.io.FileUtils
 import java.io.File
@@ -20,6 +25,8 @@ import kotlin.io.path.createParentDirectories
 import kotlin.io.path.moveTo
 
 object LocalFileSystem : FileSystemWithMove() {
+    private const val TRASH_NAME = ".io.github.gustavlindberg99.trash"
+
     public override fun equals(other: Any?): Boolean {
         return other is LocalFileSystem
     }
@@ -44,16 +51,15 @@ object LocalFileSystem : FileSystemWithMove() {
         return FileInputStream(this.fileObjectFromPath(relativePath))
     }
 
-    override fun fileObjectFromPath(relativePath: String): File {
+    public override fun fileObjectFromPath(relativePath: String): File {
         return File("/$relativePath")
     }
 
-    public override fun filesInDirectory(directoryPath: String): Set<FileOrFolder> {
+    public override fun filesInDirectory(directoryPath: String): Collection<FileOrFolder> {
         return this
             .fileObjectFromPath(directoryPath)
             .listFiles()
             ?.mapNotNull { this.fileFromPath(it.absolutePath.removePrefix("/")) }
-            ?.toSet()
             ?: throw IOException("Failed to open directory")
     }
 
@@ -86,7 +92,7 @@ object LocalFileSystem : FileSystemWithMove() {
     public override suspend fun writeToFile(
         vararg files: Pair<InputStream, String>
     ) = withContext(Dispatchers.IO) {
-        for ((inputStream, relativePath) in files) {
+        for ([inputStream, relativePath] in files) {
             val file = this.fileObjectFromPath(relativePath)
             Files.createDirectories(Paths.get(file.parent))
             FileUtils.copyInputStreamToFile(inputStream, file)
@@ -106,14 +112,14 @@ object LocalFileSystem : FileSystemWithMove() {
     }
 
     public override fun fileFromPath(relativePath: String): FileOrFolder? {
-        val absolutePath = this.root() + relativePath
-        if (absolutePath in this.sdCardPaths()) {
+        val result = super.fileFromPath(relativePath)
+        if (result?.absolutePath() in this.sdCardPaths()) {
             return Drive(this, relativePath)
         }
-        else if (this.fileIsDirectory(relativePath)) {
+        else if (result?.javaClass == Directory::class.java) {
             return DirectoryWithCustomIcon(this, relativePath)
         }
-        else if (relativePath.split("/").last().lowercase() == "desktop.ini") {
+        else if (result is GeneralFile && result.name().lowercase() == "desktop.ini") {
             try {
                 return DesktopIniFile(this, relativePath)
             }
@@ -121,7 +127,28 @@ object LocalFileSystem : FileSystemWithMove() {
                 // If the desktop.ini file is invalid, default to a general file.
             }
         }
-        return super.fileFromPath(relativePath)
+        return result
+    }
+
+    public override fun trashFileSystem(): TrashFileSystem? {
+        if (!Preferences.useTrash) {
+            return null
+        }
+
+        val absoluteTrashPath =
+            Environment.getExternalStorageDirectory().absolutePath + "/" + this.TRASH_NAME
+        val relativeTrashPath = this.getRelativePath(absoluteTrashPath)
+        try {
+            if (!this.fileIsDirectory(relativeTrashPath)) {
+                this.fileObjectFromPath(relativeTrashPath).deleteRecursively()
+                Files.createDirectories(Paths.get("/$relativeTrashPath"))
+                File("/$relativeTrashPath/.nomedia").createNewFile()
+            }
+        }
+        catch (e: IOException) {
+            Log.e(this.javaClass.name, e.message, e)
+        }
+        return TrashFileSystem(this, relativeTrashPath)
     }
 
     public override fun moveFile(originalRelativePath: String, destinationRelativePath: String) {
