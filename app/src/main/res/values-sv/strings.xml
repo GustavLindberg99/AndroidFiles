@@ -112,7 +112,7 @@
     <string name="fileAlreadyExists">En fil med detta namn finns redan.</string>
     <string name="fileName">Filnamn</string>
     <string name="save">Spara</string>
-    <string name="saveAs">Spara som...</string>
+    <string name="saveAs">Spara som…</string>
     <string name="openArchive">Öppna arkiv</string>
     <string name="openShortcut">Öppna genvägens mål</string>
     <string name="openUrl">Öppna websidan</string>
@@ -121,7 +121,7 @@
     <string name="pinnedFolders">Fästa mappar</string>
     <string name="pin">Fäst i navigationspanelen</string>
     <string name="unpin">Ta bort från navigationspanelen</string>
-    <string name="iconFromFile">Ikon från fil...</string>
+    <string name="iconFromFile">Ikon från fil…</string>
     <string name="fileType">Filtyp</string>
     <string name="allFiles">Alla filer</string>
     <string name="fileContainsNoIcons">Den här filen innehåller ingen ikon.</string>
@@ -142,4 +142,7 @@
     <string name="originalLocation">Ursprunglig plats: %s</string>
     <string name="restore">Återställ</string>
     <string name="deletionDate">Borttagningsdatum: %s</string>
+    <string name="computingCompressedSize">Komprimerad storlek: Beräknar…</string>
+    <string name="computingTarget">Mål: Beräknar…</string>
+    <string name="computingLastModified">Senast ändrad: Beräknar…</string>
 </resources>

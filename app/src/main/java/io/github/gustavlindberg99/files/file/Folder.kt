@@ -1,12 +1,13 @@
 package io.github.gustavlindberg99.files.file
 
+import android.os.Parcelable
 import io.github.gustavlindberg99.files.activity.FileExplorerActivity
 import java.io.InputStream
 
 /**
  * Represents any folder, both directories and special folders.
  */
-interface Folder : FileOrFolder {
+interface Folder : FileOrFolder, Parcelable {
     public override fun open(activity: FileExplorerActivity) {
         activity.openFolder(this)
     }
@@ -16,7 +17,7 @@ interface Folder : FileOrFolder {
      *
      * @return The files and folders contained by this folder.
      */
-    public fun files(): Collection<FileOrFolder>
+    public suspend fun files(): Collection<FileOrFolder>
 
     /**
      * Creates an empty directory in this folder.

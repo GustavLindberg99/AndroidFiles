@@ -5,7 +5,9 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
+import com.github.gustavlindberg99.androidsuspendutils.useWithContext
 import io.github.gustavlindberg99.files.file.FileOrFolder
+import kotlinx.coroutines.Dispatchers
 import org.apache.commons.io.FileUtils
 import java.io.File
 
@@ -17,7 +19,7 @@ import java.io.File
  *
  * @return The [FileOrFolder] object, or null if opening the file failed. The returned value will point to the actual file that was opened if possible, but if that's not possible (e.g. for downloaded files), it will point to a temporary file.
  */
-public fun uriToFile(context: Context, uri: Uri): FileOrFolder? {
+public suspend fun uriToFile(context: Context, uri: Uri): FileOrFolder? {
     // If the absolute path is available, use the real file
     val absolutePath = getAbsolutePathFromUri(context, uri)
     if (absolutePath != null) {
@@ -26,20 +28,20 @@ public fun uriToFile(context: Context, uri: Uri): FileOrFolder? {
 
     // Otherwise create a temporary file
     val fileName = getFileNameFromUri(context, uri) ?: "openedFile"
-    try {
-        context.contentResolver.openInputStream(uri).use { inputStream ->
+    return try {
+        context.contentResolver.openInputStream(uri).useWithContext(Dispatchers.IO) { inputStream ->
             val tempFile = File.createTempFile(
                 fileName,
                 "." + fileName.split(".").last(),
                 context.cacheDir
             )
             FileUtils.copyInputStreamToFile(inputStream, tempFile)
-            return FileOrFolder.fromPath(tempFile.absolutePath)
+            return@useWithContext FileOrFolder.fromPath(tempFile.absolutePath)
         }
     }
     catch (e: Exception) {
         Log.w("uriToFile", e.message, e)
-        return null
+        null
     }
 }
 

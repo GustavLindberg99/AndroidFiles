@@ -5,12 +5,13 @@ import androidx.appcompat.content.res.AppCompatResources
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.activity.App
 import io.github.gustavlindberg99.files.filesystem.TrashFileSystem
+import kotlinx.parcelize.Parcelize
 import java.io.IOException
 
+@Parcelize
 class Trash(
-    fileSystem: TrashFileSystem,
-    relativePath: String
-) : Directory(fileSystem, relativePath) {
+    public override val fileSystem: TrashFileSystem
+) : Directory(fileSystem, "") {
     public override fun name(): String {
         return App.context.getString(R.string.trash)
     }
@@ -20,15 +21,9 @@ class Trash(
     }
 
     public override fun icon(): Drawable {
-        val isEmpty = try {
-            this.files().isEmpty()
-        }
-        catch (_: IOException) {
-            true
-        }
         return AppCompatResources.getDrawable(
             App.context,
-            if (isEmpty) R.drawable.emptytrash
+            if (this.fileSystem.isEmpty) R.drawable.emptytrash
             else R.drawable.trash
         )!!
     }

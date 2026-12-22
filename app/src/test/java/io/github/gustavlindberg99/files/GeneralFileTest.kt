@@ -16,15 +16,15 @@ import kotlin.test.assertIs
 @RunWith(JUnitParamsRunner::class)
 class GeneralFileTest : TestBase() {
     @Test
-    fun extensionTest() {
+    fun extensionTest() = runTest {
         val file = fileSystem.fileFromPath("example.com.url") as GeneralFile
         assertEquals("url", file.extension())
     }
 
     @Test
-    fun sizeTest() {
+    fun sizeTest() = runTest {
         val file = fileSystem.fileFromPath("example.com.url") as GeneralFile
-        assertEquals(45, file.size())
+        assertEquals(45, file.size)
         assertEquals(null, file.compressedSize())
     }
 

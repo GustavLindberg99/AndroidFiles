@@ -43,7 +43,7 @@ abstract class ArchiveFileSystem<ArchiveOutputStream : Closeable>(
         return false
     }
 
-    public override fun filesInDirectory(directoryPath: String): Collection<FileOrFolder> {
+    public override suspend fun filesInDirectory(directoryPath: String): Collection<FileOrFolder> {
         val result = mutableSetOf<FileOrFolder>()
         for (path in this.entryPaths()) {
             if (directoryPath != "" && !path.startsWith("$directoryPath/")) {
@@ -66,17 +66,19 @@ abstract class ArchiveFileSystem<ArchiveOutputStream : Closeable>(
         return result
     }
 
-    public override fun parentFolder(childPath: String): Folder? {
+    public override fun parentFolder(childPath: String): Folder {
         if (childPath.contains("/")) {
             val parentPath = childPath.split("/").dropLast(1).joinToString("/")
-            return this.fileFromPath(parentPath) as? Folder
+            return Directory(this, parentPath)
         }
         else {
             return this._archive
         }
     }
 
-    public override fun fileObjectFromPath(relativePath: String): File {
+    public override suspend fun fileObjectFromPath(
+        relativePath: String
+    ): File = withContext(Dispatchers.IO) {
         val inputStream = this.inputStreamFromPath(relativePath)
         val tempFile = File.createTempFile(
             "zipEntry",
@@ -84,10 +86,10 @@ abstract class ArchiveFileSystem<ArchiveOutputStream : Closeable>(
             App.cacheDir
         )
         FileUtils.copyInputStreamToFile(inputStream, tempFile)
-        return tempFile
+        return@withContext tempFile
     }
 
-    public override fun fileExists(relativePath: String): Boolean {
+    public override suspend fun fileExists(relativePath: String): Boolean {
         return this.entryPaths().contains(relativePath) || this.entryPaths()
             .any { it.startsWith("$relativePath/") }
     }
@@ -96,7 +98,7 @@ abstract class ArchiveFileSystem<ArchiveOutputStream : Closeable>(
         vararg files: Pair<InputStream, String>
     ) = withContext(Dispatchers.IO) {
         // Validate that we're not overwriting directories with files or vice versa
-        for ((_, relativePath) in files) {
+        for ([_, relativePath] in files) {
             if (this.fileIsDirectory(relativePath)) {
                 throw FileExistsException("Attempting to write to existing directory")
             }
@@ -125,7 +127,7 @@ abstract class ArchiveFileSystem<ArchiveOutputStream : Closeable>(
             )
 
             // Create the new file
-            for ((inputStream, relativePath) in files) {
+            for ([inputStream, relativePath] in files) {
                 this.putEntryToOutputStream(outputStream, relativePath, inputStream)
             }
         }
@@ -227,14 +229,14 @@ abstract class ArchiveFileSystem<ArchiveOutputStream : Closeable>(
      *
      * @throws java.io.FileNotFoundException if the file does not exist.
      */
-    public abstract fun compressedFileSize(path: String): Long?
+    public abstract suspend fun compressedFileSize(path: String): Long?
 
     /**
      * Gets the paths of all the entries.
      *
      * @return The paths, in the format expected by this class (so [parseEntryPath] is run in this function).
      */
-    protected abstract fun entryPaths(): Set<String>
+    protected abstract suspend fun entryPaths(): Set<String>
 
     /**
      * Creates an output stream for this archive's type. Does not write anything to it, and does not close it.
@@ -253,7 +255,7 @@ abstract class ArchiveFileSystem<ArchiveOutputStream : Closeable>(
      *
      * @throws IOException if writing to the output stream failed.
      */
-    protected abstract fun copyToOutputStream(
+    protected abstract suspend fun copyToOutputStream(
         outputStream: ArchiveOutputStream,
         excludedPaths: Collection<String> = emptySet()
     )

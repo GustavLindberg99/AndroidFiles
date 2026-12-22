@@ -82,7 +82,7 @@ interface FileOrFolder {
      *
      * @return The last modified date of this file, or null if it's unavailable.
      */
-    public fun lastModified(): FileTime?
+    public suspend fun lastModified(): FileTime?
 
     /**
      * If the file is trashed, gets the absolute path of its original location.
@@ -97,13 +97,6 @@ interface FileOrFolder {
      * @return The deletion date of the file, or null if the file isn't trashed.
      */
     public fun deletionDate(): FileTime?
-
-    /**
-     * Gets the drive that this directory is on.
-     *
-     * @return The drive, or null if the drive wasn't found.
-     */
-    public fun drive(): Drive?
 
     /**
      * Deletes this file or folder by moving it to the trash if possible, and otherwise deleting it permanently.
@@ -156,7 +149,7 @@ interface FileOrFolder {
          *
          * @throws IllegalArgumentException if the path is not an absolute path or is not valid.
          */
-        public fun fromPath(absolutePath: String): FileOrFolder? {
+        public suspend fun fromPath(absolutePath: String): FileOrFolder? {
             if (absolutePath == "/") {
                 return ThisPhoneFolder
             }

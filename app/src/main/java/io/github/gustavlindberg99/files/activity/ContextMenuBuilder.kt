@@ -6,6 +6,8 @@ import android.util.Log
 import android.view.ContextMenu
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
+import androidx.lifecycle.lifecycleScope
+import com.github.gustavlindberg99.androidsuspendutils.launch
 import com.github.gustavlindberg99.androidsuspendutils.setOnMenuItemClickListenerAsync
 import com.github.gustavlindberg99.androidsuspendutils.showAsync
 import io.github.gustavlindberg99.files.R
@@ -57,7 +59,7 @@ class ContextMenuBuilder(
                 }
             }
             if (selectedFiles.isEmpty()) {
-                if (currentFolder in Preferences.pinnedFolders) {
+                if (currentFolder.absolutePath() in Preferences.pinnedFolders) {
                     this.addUnpinMenuItem()
                 }
                 else {
@@ -65,10 +67,10 @@ class ContextMenuBuilder(
                 }
             }
             else if (selectedFiles.all { it is Folder }) {
-                if (selectedFiles.all { it in Preferences.pinnedFolders }) {
+                if (selectedFiles.all { it.absolutePath() in Preferences.pinnedFolders }) {
                     this.addUnpinMenuItem()
                 }
-                else if (selectedFiles.all { it !in Preferences.pinnedFolders }) {
+                else if (selectedFiles.all { it.absolutePath() !in Preferences.pinnedFolders }) {
                     this.addPinMenuItem()
                 }
             }
@@ -99,11 +101,13 @@ class ContextMenuBuilder(
             this._menu.add(R.string.cancel)
         }
         else if (destination is LnkFile) {
-            val target = destination.target()
-            if (target is Folder) {
-                this.addMoveHereMenuItem(target)
-                this.addCopyHereMenuItem(target)
-                this._menu.add(R.string.cancel)
+            this._activity.lifecycleScope.launch {
+                val target = destination.target()
+                if (target is Folder) {
+                    this.addMoveHereMenuItem(target)
+                    this.addCopyHereMenuItem(target)
+                    this._menu.add(R.string.cancel)
+                }
             }
         }
     }
@@ -155,11 +159,12 @@ class ContextMenuBuilder(
     private fun addPinMenuItem() {
         this._menu.add(R.string.pin).setOnMenuItemClickListener {
             if (this._activity.selectedFiles().isEmpty()) {
-                Preferences.pinnedFolders += listOf(this._activity.currentFolder())
+                Preferences.pinnedFolders += listOf(this._activity.currentFolder().absolutePath())
             }
             else {
                 Preferences.pinnedFolders += this._activity.selectedFiles()
                     .filterIsInstance<Folder>()
+                    .map { it.absolutePath() }
             }
             this._activity.updatePinnedFolders()
             return@setOnMenuItemClickListener true
@@ -172,11 +177,12 @@ class ContextMenuBuilder(
     private fun addUnpinMenuItem() {
         this._menu.add(R.string.unpin).setOnMenuItemClickListener {
             if (this._activity.selectedFiles().isEmpty()) {
-                Preferences.pinnedFolders -= listOf(this._activity.currentFolder())
+                Preferences.pinnedFolders -= listOf(this._activity.currentFolder().absolutePath())
             }
             else {
                 Preferences.pinnedFolders -= this._activity.selectedFiles()
                     .filterIsInstance<Folder>()
+                    .map { it.absolutePath() }
             }
             this._activity.updatePinnedFolders()
             return@setOnMenuItemClickListener true

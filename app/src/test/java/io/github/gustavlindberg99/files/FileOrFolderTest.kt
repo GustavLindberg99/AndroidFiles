@@ -9,6 +9,7 @@ import io.github.gustavlindberg99.files.file.UrlFile
 import io.github.gustavlindberg99.files.mock.MockFileSystem
 import junitparams.JUnitParamsRunner
 import junitparams.Parameters
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,7 +18,7 @@ import kotlin.test.assertIs
 @RunWith(JUnitParamsRunner::class)
 class FileOrFolderTest : TestBase() {
     @Test
-    fun localFileFromPathTest() {
+    fun localFileFromPathTest() = runTest {
         val urlFile = FileOrFolder.fromPath("/example.com.url")
         assertIs<UrlFile>(urlFile)
         val directory = FileOrFolder.fromPath("/misleading.zip") as Directory
@@ -27,14 +28,14 @@ class FileOrFolderTest : TestBase() {
     }
 
     @Test
-    fun trashFromPathTest() {
+    fun trashFromPathTest() = runTest {
         val trash = FileOrFolder.fromPath("/${MockFileSystem.TRASH_NAME}")
         assertIs<Trash>(trash)
     }
 
     @Test
     @Parameters("archive.7z", "archive.tar", "archive.zip")
-    fun fileInArchiveFromPathTest(archiveName: String) {
+    fun fileInArchiveFromPathTest(archiveName: String) = runTest {
         val archive = FileOrFolder.fromPath("/$archiveName")
         assertIs<Archive>(archive)
         val directory = FileOrFolder.fromPath("/$archiveName/directory") as Directory

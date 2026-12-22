@@ -2,7 +2,7 @@ package io.github.gustavlindberg99.files.file
 
 import android.graphics.drawable.Drawable
 import com.github.vincentrussell.ini.Ini
-import io.github.gustavlindberg99.files.filesystem.FileSystem
+import io.github.gustavlindberg99.files.filesystem.LocalFileSystem
 import io.github.gustavlindberg99.files.preferences.Icon
 import io.github.gustavlindberg99.files.utils.writeIniFile
 import java.io.IOException
@@ -11,18 +11,20 @@ import java.io.IOException
  * Represents a desktop.ini file.
  *
  * @param fileSystem    The file system that this directory is in.
- * @param relativePath  The path of this directory relative to the root of the file system.
+ * @param _relativePath The path of this directory relative to the root of the file system.
+ * @param size          The size of the file in bytes.
  *
  * @throws IOException if this file isn't a valid ini file (based only on the contents, not the file name).
  */
 class DesktopIniFile(
-    fileSystem: FileSystem,
-    relativePath: String
-) : GeneralFile(fileSystem, relativePath) {
+    public override val fileSystem: LocalFileSystem,
+    protected override val _relativePath: String,
+    public override val size: Long
+) : GeneralFile(fileSystem, _relativePath, size) {
     private val _ini = Ini()
 
     init {
-        fileSystem.inputStreamFromPath(relativePath).use { this._ini.load(it) }
+        fileSystem.inputStreamFromPathSync(this._relativePath).use { this._ini.load(it) }
     }
 
     /**
@@ -35,7 +37,7 @@ class DesktopIniFile(
         if (iconPath !is String) {
             return null
         }
-        return Icon(iconPath, this.parentFolder() as? Directory).drawable
+        return Icon(iconPath, this.parentFolder()?.absolutePath()).drawable
     }
 
     /**

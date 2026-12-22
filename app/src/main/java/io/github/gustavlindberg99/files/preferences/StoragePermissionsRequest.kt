@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import io.github.gustavlindberg99.files.activity.App
+import androidx.core.net.toUri
 
 private const val STORAGE_PERMISSIONS_REQUEST_CODE = 100
 
@@ -57,7 +58,7 @@ class StoragePermissionsRequest(private val _activity: AppCompatActivity) {
      *
      * @param requestCode   The request code of the permissions request.
      */
-    public fun handleRequestPermissionsResult(requestCode: Int){
+    public fun handleRequestPermissionsResult(requestCode: Int) {
         if (requestCode == STORAGE_PERMISSIONS_REQUEST_CODE) {
             this.handleStoragePermissionsResult()
         }
@@ -72,7 +73,7 @@ class StoragePermissionsRequest(private val _activity: AppCompatActivity) {
             this._onPermissionsGrantedCallback()
         }
         else {
-            //The user denied the permission. It's not possible for this app to do anything without it, so open the permission settings.
+            // The user denied the permission. It's not possible for this app to do anything without it, so open the permission settings.
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             val uri = Uri.fromParts("package", App.context.packageName, null)
             intent.setData(uri)
@@ -102,9 +103,7 @@ class StoragePermissionsRequest(private val _activity: AppCompatActivity) {
         try {
             val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
             intent.addCategory("android.intent.category.DEFAULT")
-            intent.setData(
-                Uri.parse("package:" + this._activity.applicationContext.packageName)
-            )
+            intent.setData("package:${this._activity.applicationContext.packageName}".toUri())
             this._permissionsLauncher.launch(intent)
         }
         catch (_: Exception) {

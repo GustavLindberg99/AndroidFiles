@@ -21,7 +21,7 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
     }
 
     @Test
-    fun filesTest() {
+    fun filesTest() = runTest {
         val archive = fileSystem.fileFromPath(archiveName) as Archive
         val expectedFiles = setOf(
             "/$archiveName/hello.txt",
@@ -33,7 +33,7 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
     }
 
     @Test
-    fun filesInDirectoryTest() {
+    fun filesInDirectoryTest() = runTest {
         val archive = fileSystem.fileFromPath(archiveName) as Archive
 
         val directory = archive.files().find { it.name() == "directory" } as Directory
@@ -47,7 +47,7 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
     }
 
     @Test
-    fun fileSizeTest() {
+    fun fileSizeTest() = runTest {
         val archive = fileSystem.fileFromPath(archiveName) as Archive
         val directory = archive.files().find { it.name() == "directory" } as Directory
         val file = directory.files().find { it.name() == "blake.jpg" } as GeneralFile
@@ -57,12 +57,12 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
             "zip" -> 2630687
             else -> throw IllegalStateException("Unknown archive file extension")
         }
-        assertEquals(2634231, file.size())
+        assertEquals(2634231, file.size)
         assertEquals(expectedCompressedSize, file.compressedSize())
     }
 
     @Test
-    fun embeddedArchivesTest() {
+    fun embeddedArchivesTest() = runTest {
         val archive = fileSystem.fileFromPath(archiveName) as Archive
         val embeddedArchive = archive.files().find { it.name() == "embedded.zip" } as Archive
         assertEquals(
@@ -72,7 +72,7 @@ class ArchiveTest(private val archiveName: String) : TestBase() {
     }
 
     @Test
-    fun parentFolderTest() {
+    fun parentFolderTest() = runTest {
         val archive = fileSystem.fileFromPath(archiveName) as Archive
         val embeddedArchive = archive.files().find { it.name() == "embedded.zip" } as Archive
         val embeddedFile = embeddedArchive.files().find { it.name() == "hello2.txt" } as GeneralFile

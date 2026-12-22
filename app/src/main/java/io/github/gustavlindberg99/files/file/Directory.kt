@@ -8,11 +8,10 @@ import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.filesystem.FileSystem
 import io.github.gustavlindberg99.files.filesystem.LocalFileSystem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.parcelize.Parcelize
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.nio.file.Paths
-import kotlin.io.path.absolutePathString
 
 /**
  * Represents any directory (i.e. not special folders).
@@ -20,9 +19,10 @@ import kotlin.io.path.absolutePathString
  * @param fileSystem    The file system that this directory is in.
  * @param _relativePath The path of this directory relative to the root of the file system.
  */
+@Parcelize
 open class Directory(
-    fileSystem: FileSystem,
-    private val _relativePath: String
+    public override val fileSystem: FileSystem,
+    protected override val _relativePath: String
 ) : FileWithFileSystem(fileSystem, _relativePath), Folder {
     public override fun baseName(): String {
         return this.name()
@@ -40,7 +40,7 @@ open class Directory(
         return this.name().startsWith(".") && this.fileSystem.supportsHiddenFiles()
     }
 
-    public override fun files(): Collection<FileOrFolder> {
+    public override suspend fun files(): Collection<FileOrFolder> {
         return this.fileSystem.filesInDirectory(this._relativePath)
     }
 
@@ -113,30 +113,6 @@ open class Directory(
     }
 
     /**
-     * Gets the total size of all the files in this directory, as well as the number of files and the number of directories it contains (either directly or indirectly, for example a directory containing a subdirectory which itself contains a subdirectory will have a directory count of 2). Can be very slow, so should be wrapped in a thread when used.
-     *
-     * @return Triple<The total size of all the files in this directory, The number of files contained in this directory or its subdirectories, the number of directories contained in this directory or its subdirectories>.
-     */
-    public fun contentsStatistics(): Triple<Long, Int, Int> {
-        var size: Long = 0
-        var files: Int = 0
-        var folders: Int = 0
-        for (file in this.files()) {
-            if (file is GeneralFile) {
-                size += file.size()
-                files++
-            }
-            else if (file is Directory) {
-                val [newSize, newFiles, newFolders] = file.contentsStatistics()
-                size += newSize
-                files += newFiles
-                folders += newFolders + 1
-            }
-        }
-        return Triple(size, files, folders)
-    }
-
-    /**
      * Checks if this directory is a media directory, i.e. there is no .nomedia file in this directory or any of its parent directories and it's not in an archive.
      *
      * @return True if it's a media directory, false if it isn't.
@@ -160,16 +136,5 @@ open class Directory(
         }
         val parentFolder = this.parentFolder()
         return parentFolder !is Directory || parentFolder.isMediaDirectory()
-    }
-
-    /**
-     * Gets the absolute path from a path relative to this directory.
-     *
-     * @param relativePath  A relative path relative to this directory.
-     *
-     * @return The corresponding absolute path.
-     */
-    public fun resolveRelativePath(relativePath: String): String {
-        return Paths.get(this.absolutePath()).resolve(relativePath).absolutePathString()
     }
 }

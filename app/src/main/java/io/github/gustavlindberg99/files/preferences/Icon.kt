@@ -1,20 +1,20 @@
 package io.github.gustavlindberg99.files.preferences
 
-import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
-import android.os.Bundle
+import android.os.Parcelable
 import androidx.appcompat.content.res.AppCompatResources
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.activity.App
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.createBitmap
-import io.github.gustavlindberg99.files.file.Directory
-import io.github.gustavlindberg99.files.file.FileOrFolder
+import kotlinx.parcelize.IgnoredOnParcel
+import kotlinx.parcelize.Parcelize
+import java.nio.file.Paths
+import kotlin.io.path.absolutePathString
 
-private const val WINDOWS_PATH = "windowsPath"
 private const val WORKING_DIRECTORY = "workingDirectory"
 
 private val windowsIcons = mapOf(
@@ -124,12 +124,14 @@ private val cachedIcons = mutableMapOf<String, Drawable>()
  *  - `android:com.example.app,0`: The icon of the app with the given ID. Only usable from Android, not from Windows.
  *  - `android:com.example.app,1`: A file icon with the icon of the given app in the top left corner. Only usable from Android, not from Windows.
  *
- * @param _workingDirectory The directory to use as working directory when resolving relative paths.
+ * @param _workingDirectory The absolute path of the directory to use as working directory when resolving relative paths.
  */
+@Parcelize
 class Icon(
     public val windowsPath: String,
-    private val _workingDirectory: Directory? = null
-) {
+    private val _workingDirectory: String? = null
+) : Parcelable {
+    @IgnoredOnParcel
     public val drawable: Drawable? by lazy {
         cachedIcons[this.windowsPath]
             ?: this.iconFromDll()
@@ -146,38 +148,11 @@ class Icon(
     }
 
     companion object {
-        fun Intent.getIconExtra(name: String): Icon? {
-            val bundle = this.getBundleExtra(name) ?: return null
-            val windowsPath = bundle.getString(WINDOWS_PATH) ?: return null
-            val workingDirectory = bundle.getString(WORKING_DIRECTORY)
-            if (workingDirectory == null) {
-                return Icon(windowsPath)
-            }
-            else {
-                val directory = FileOrFolder.fromPath(workingDirectory) as? Directory
-                return Icon(windowsPath, directory)
-            }
-        }
-
-        fun Intent.putExtra(name: String, value: Icon): Intent {
-            val bundle = Bundle()
-            bundle.putString(WINDOWS_PATH, value.windowsPath)
-            bundle.putString(WORKING_DIRECTORY, value._workingDirectory?.absolutePath())
-            this.putExtra(name, bundle)
-            return this
-        }
-
         fun SharedPreferences.getIcon(key: String): Icon? {
             // Use `key` instead of `$key/$WINDOWS_PATH` for backwards compatibility
             val windowsPath = this.getString(key, null) ?: return null
             val workingDirectory = this.getString("$key/$WORKING_DIRECTORY", null)
-            if (workingDirectory == null) {
-                return Icon(windowsPath)
-            }
-            else {
-                val directory = FileOrFolder.fromPath(workingDirectory) as? Directory
-                return Icon(windowsPath, directory)
-            }
+            return Icon(windowsPath, workingDirectory)
         }
 
         fun SharedPreferences.getIcon(key: String, defValue: Icon): Icon {
@@ -186,7 +161,7 @@ class Icon(
 
         fun SharedPreferences.Editor.putIcon(key: String, value: Icon): SharedPreferences.Editor {
             this.putString(key, value.windowsPath)
-            this.putString("$key/$WORKING_DIRECTORY", value._workingDirectory?.absolutePath())
+            this.putString("$key/$WORKING_DIRECTORY", value._workingDirectory)
             return this
         }
 
@@ -374,11 +349,12 @@ class Icon(
             // It's a relative path (relative to the folder, not to the drive) or an Android path
             if (pathRelativeToDrive == null)
                 if (this.windowsPath.startsWith("/")) this.windowsPath
-                else this._workingDirectory?.resolveRelativePath(this.windowsPath) ?: return null
+                else Paths.get(this._workingDirectory ?: return null)
+                    .resolve(this.windowsPath)
+                    .absolutePathString()
             // It's an absolute Windows path
-            else
-                this._workingDirectory?.drive()?.resolveRelativePath(pathRelativeToDrive)
-                    ?: return null
+            else Paths.get(App.driveFromPath(this._workingDirectory ?: return null))
+                .resolve(pathRelativeToDrive).absolutePathString()
 
         val absolutePathWithoutIndex =
             absoluteAndroidPathWithIndex.replace(Regex(""",[0-9]+$"""), "")

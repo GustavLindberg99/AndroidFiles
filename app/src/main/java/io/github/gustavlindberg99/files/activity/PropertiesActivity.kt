@@ -44,24 +44,26 @@ class PropertiesActivity : AppCompatActivity() {
         this.supportActionBar!!.elevation = 0.0f
 
         val path = this.intent?.getStringExtra(FILE_PATH)
-        val file = if (path == null) null else FileOrFolder.fromPath(path)
-        if (file == null) {
-            Toast.makeText(this, R.string.failedToViewProperties, Toast.LENGTH_LONG).show()
-            this.finish()
-            return
-        }
-        this._file = file
+        this.lifecycleScope.launch {
+            val file = if (path == null) null else FileOrFolder.fromPath(path)
+            if (file == null) {
+                Toast.makeText(this, R.string.failedToViewProperties, Toast.LENGTH_LONG).show()
+                this.finish()
+                return@launch
+            }
+            this._file = file
 
-        this.initializeIcon()
-        this.initializeFileName()
-        this.initializeType()
-        this.initializeSizeAndContents()
-        this.initializeCompressedSize()
-        this.initializeLastModified()
-        this.initializeTarget()
-        this.initializeOriginalLocation()
-        this.initializeDeletionDate()
-        this.initializeMediaFolder()
+            this.initializeIcon()
+            this.initializeFileName()
+            this.initializeType()
+            this.initializeSizeAndContents()
+            this.initializeCompressedSize()
+            this.initializeLastModified()
+            this.initializeTarget()
+            this.initializeOriginalLocation()
+            this.initializeDeletionDate()
+            this.initializeMediaFolder()
+        }
     }
 
     public override fun onStop() {
@@ -141,12 +143,12 @@ class PropertiesActivity : AppCompatActivity() {
     /**
      * Initializes the rows containing the file's size and this folder's contents.
      */
-    private fun initializeSizeAndContents() {
+    private fun initializeSizeAndContents() = this.lifecycleScope.launch {
         val sizeRow: TextView = this.findViewById(R.id.PropertiesActivity_sizeRow)
         val contentsRow: TextView = this.findViewById(R.id.PropertiesActivity_contentsRow)
         val file = this._file
         if (file is GeneralFile) {
-            val size = file.size()
+            val size = file.size
             sizeRow.text = this.getString(R.string.size, fileSizeToString(size), size)
             contentsRow.visibility = View.GONE
         }
@@ -158,21 +160,19 @@ class PropertiesActivity : AppCompatActivity() {
             )
         }
         else if (file is Directory) {
-            this.lifecycleScope.launch {
-                val allFilesAndFolders = file.recursiveFiles()
-                val allFiles = allFilesAndFolders.filterIsInstance<GeneralFile>()
-                val size = allFiles.sumOf { it.size() }
-                sizeRow.text = this.getString(
-                    R.string.size,
-                    fileSizeToString(size),
-                    size
-                )
-                contentsRow.text = this.getString(
-                    R.string.contents,
-                    allFiles.size,
-                    allFilesAndFolders.size - allFiles.size
-                )
-            }
+            val allFilesAndFolders = file.recursiveFiles()
+            val allFiles = allFilesAndFolders.filterIsInstance<GeneralFile>()
+            val size = allFiles.sumOf { it.size }
+            sizeRow.text = this.getString(
+                R.string.size,
+                fileSizeToString(size),
+                size
+            )
+            contentsRow.text = this.getString(
+                R.string.contents,
+                allFiles.size,
+                allFilesAndFolders.size - allFiles.size
+            )
         }
         else {
             sizeRow.visibility = View.GONE
@@ -183,7 +183,7 @@ class PropertiesActivity : AppCompatActivity() {
     /**
      * Initializes the row containing the file's compressed size.
      */
-    private fun initializeCompressedSize() {
+    private fun initializeCompressedSize() = this.lifecycleScope.launch {
         val compressedSizeRow: TextView =
             this.findViewById(R.id.PropertiesActivity_compressedSizeRow)
         val compressedSize = (this._file as? GeneralFile)?.compressedSize()
@@ -202,7 +202,7 @@ class PropertiesActivity : AppCompatActivity() {
     /**
      * Initializes the row containing the file's last modified date.
      */
-    private fun initializeLastModified() {
+    private fun initializeLastModified() = this.lifecycleScope.launch {
         val lastModifiedRow: TextView =
             this.findViewById(R.id.PropertiesActivity_lastModifiedRow)
         val lastModified: FileTime? = this._file.lastModified()
@@ -220,7 +220,7 @@ class PropertiesActivity : AppCompatActivity() {
     /**
      * Initializes the row containing the shortcut's target.
      */
-    private fun initializeTarget() {
+    private fun initializeTarget() = this.lifecycleScope.launch {
         val targetRow: TextView = this.findViewById(R.id.PropertiesActivity_targetRow)
         val file = this._file
         if (file is LnkFile) {

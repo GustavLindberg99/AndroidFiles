@@ -63,12 +63,11 @@ class FileView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int) :
         get() = this._file
         set(file) {
             this._file = file
+            this._nameView.text = file.baseName()
 
             val icon: Drawable = file.icon()
             icon.alpha = if (file.hidden()) 128 else 255
             this._iconView.setImageDrawable(icon)
-
-            this._nameView.text = file.baseName()
 
             this._typeView.text = when (file) {
                 is Drive -> this.context.getString(
@@ -77,7 +76,7 @@ class FileView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int) :
                     fileSizeToString(file.totalDiskSpace())
                 )
 
-                is GeneralFile -> "${file.typeName()}, ${fileSizeToString(file.size())}"
+                is GeneralFile -> "${file.typeName()}, ${fileSizeToString(file.size)}"
 
                 else -> file.typeName()
             }

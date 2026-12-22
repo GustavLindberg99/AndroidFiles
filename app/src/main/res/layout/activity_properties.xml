@@ -64,7 +64,7 @@
                 android:layout_height="wrap_content"
                 android:textColor="@color/textColor"
                 android:textSize="18sp"
-                android:text="@string/compressedSize"/>
+                android:text="@string/computingCompressedSize"/>
 
             <TextView
                 android:id="@+id/PropertiesActivity_contentsRow"
@@ -80,7 +80,7 @@
                 android:layout_height="wrap_content"
                 android:textColor="@color/textColor"
                 android:textSize="18sp"
-                android:text="@string/lastModified"/>
+                android:text="@string/computingLastModified"/>
 
             <TextView
                 android:id="@+id/PropertiesActivity_targetRow"
@@ -88,7 +88,7 @@
                 android:layout_height="wrap_content"
                 android:textColor="@color/textColor"
                 android:textSize="18sp"
-                android:text="@string/target"/>
+                android:text="@string/computingTarget"/>
 
             <TextView
                 android:id="@+id/PropertiesActivity_originalLocationRow"

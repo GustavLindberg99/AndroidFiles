@@ -3,6 +3,8 @@ package io.github.gustavlindberg99.files.activity
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import com.github.gustavlindberg99.androidsuspendutils.launch
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.file.Archive
 import io.github.gustavlindberg99.files.file.FileOrFolder
@@ -28,7 +30,7 @@ class MainActivity : FileExplorerActivity(R.layout.activity_main) {
         view.file.open(this)
     }
 
-    protected override fun fileShouldBeShown(file: FileOrFolder): Boolean {
+    protected override suspend fun fileShouldBeShown(file: FileOrFolder): Boolean {
         return true
     }
 
@@ -37,7 +39,7 @@ class MainActivity : FileExplorerActivity(R.layout.activity_main) {
      *
      * @param uri   The URI to open.
      */
-    private fun handleOpenFile(uri: Uri) {
+    private fun handleOpenFile(uri: Uri) = this.lifecycleScope.launch {
         val file: FileOrFolder? = uriToFile(this, uri)
         if (file !is Archive && file !is LnkFile && file !is UrlFile) {
             Toast.makeText(this, R.string.formatNotSupported, Toast.LENGTH_SHORT).show()

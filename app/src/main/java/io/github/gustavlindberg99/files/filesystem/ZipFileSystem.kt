@@ -4,6 +4,7 @@ import io.github.gustavlindberg99.files.file.Archive
 import io.github.gustavlindberg99.files.utils.WithCloseable
 import io.github.gustavlindberg99.files.utils.inputStreamWithCloseable
 import io.github.gustavlindberg99.files.utils.tryUse
+import kotlinx.parcelize.Parcelize
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.File
@@ -22,9 +23,10 @@ import java.util.zip.ZipOutputStream
  *
  * @throws IOException if parsing the ZIP file failed.
  */
+@Parcelize
 class ZipFileSystem(private val _archive: Archive) : ArchiveFileSystem<ZipOutputStream>(_archive) {
-    public override fun inputStreamFromPath(relativePath: String): InputStream {
-        this.entryFromPath(relativePath).tryUse { (entry, zipFile) ->
+    public override suspend fun inputStreamFromPath(relativePath: String): InputStream {
+        this.entryFromPath(relativePath).tryUse { [entry, zipFile] ->
             if (entry == null) {
                 throw FileNotFoundException("File not found in archive: $relativePath")
             }
@@ -32,7 +34,7 @@ class ZipFileSystem(private val _archive: Archive) : ArchiveFileSystem<ZipOutput
         }
     }
 
-    public override fun fileIsDirectory(relativePath: String): Boolean {
+    public override suspend fun fileIsDirectory(relativePath: String): Boolean {
         this.zipFile().use { zipFile ->
             val entry = zipFile.entries.toList().find { parseEntryPath(it.name) == relativePath }
             if (entry == null) {
@@ -44,21 +46,21 @@ class ZipFileSystem(private val _archive: Archive) : ArchiveFileSystem<ZipOutput
         }
     }
 
-    public override fun fileLastModified(relativePath: String): FileTime? {
+    public override suspend fun fileLastModified(relativePath: String): FileTime? {
         return this.entryFromPath(relativePath).use { it.value?.lastModifiedTime }
     }
 
-    public override fun fileSize(relativePath: String): Long {
+    public override suspend fun fileSize(relativePath: String): Long {
         return this.entryFromPath(relativePath).use { it.value?.size }
             ?: throw FileNotFoundException("File not found")
     }
 
-    public override fun compressedFileSize(path: String): Long {
+    public override suspend fun compressedFileSize(path: String): Long {
         return this.entryFromPath(path).use { it.value?.compressedSize }
             ?: throw FileNotFoundException("File not found")
     }
 
-    public override fun entryPaths(): Set<String> {
+    public override suspend fun entryPaths(): Set<String> {
         return this.zipFile().use { zipFile ->
             zipFile.entries.toList().map { parseEntryPath(it.name) }.toSet()
         }
@@ -68,7 +70,7 @@ class ZipFileSystem(private val _archive: Archive) : ArchiveFileSystem<ZipOutput
         return ZipOutputStream(FileOutputStream(file))
     }
 
-    protected override fun copyToOutputStream(
+    protected override suspend fun copyToOutputStream(
         outputStream: ZipOutputStream,
         excludedPaths: Collection<String>
     ) {
@@ -110,7 +112,7 @@ class ZipFileSystem(private val _archive: Archive) : ArchiveFileSystem<ZipOutput
      *
      * @return A [WithCloseable] with the entry and the corresponding [ZipFile]. Must be closed by the caller.
      */
-    private fun entryFromPath(path: String): WithCloseable<ZipArchiveEntry?, ZipFile> {
+    private suspend fun entryFromPath(path: String): WithCloseable<ZipArchiveEntry?, ZipFile> {
         val zipFile = this.zipFile()
         val entry = this.zipFile().tryUse { zipFile ->
             zipFile.entries.toList().find { parseEntryPath(it.name) == path }
@@ -123,5 +125,5 @@ class ZipFileSystem(private val _archive: Archive) : ArchiveFileSystem<ZipOutput
      *
      * @return The ZipFile object. Must be closed by the caller.
      */
-    private fun zipFile() = ZipFile.Builder().setFile(this._archive.fileObject()).get()
+    private suspend fun zipFile() = ZipFile.Builder().setFile(this._archive.fileObject()).get()
 }

@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 @RunWith(JUnitParamsRunner::class)
 class FileWithFileSystemTest : TestBase() {
     @Test
-    fun lastModifiedTest() {
+    fun lastModifiedTest() = runTest {
         val file = fileSystem.fileFromPath("example.com.url") as GeneralFile
         assertEquals(fileSystem.mockedLastModified, file.lastModified())
     }

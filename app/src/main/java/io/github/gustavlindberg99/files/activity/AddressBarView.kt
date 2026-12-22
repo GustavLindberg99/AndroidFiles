@@ -15,6 +15,9 @@ import android.widget.TextView
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.file.Folder
 import androidx.core.view.isVisible
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import com.github.gustavlindberg99.androidsuspendutils.launch
 import io.github.gustavlindberg99.files.file.FileOrFolder
 
 /**
@@ -113,8 +116,11 @@ class AddressBarView(context: Context, attrSet: AttributeSet?, defStyleAttr: Int
     public fun setOnSelectedFolderChangedListener(callback: (Folder?) -> Unit) {
         this._editPath.setOnKeyListener { _, keyCode: Int, event: KeyEvent ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
-                val folder = FileOrFolder.fromPath(this._editPath.text.toString().trim()) as? Folder
-                callback(folder)
+                (this.context as LifecycleOwner).lifecycleScope.launch {
+                    val folder =
+                        FileOrFolder.fromPath(this._editPath.text.toString().trim()) as? Folder
+                    callback(folder)
+                }
                 return@setOnKeyListener true
             }
             return@setOnKeyListener false

@@ -115,7 +115,7 @@
     <string name="fileAlreadyExists">A file with that name already exists.</string>
     <string name="fileName">File name</string>
     <string name="save">Save</string>
-    <string name="saveAs">Save as...</string>
+    <string name="saveAs">Save as…</string>
     <string name="openArchive">Open archive</string>
     <string name="openShortcut">Open shortcut target</string>
     <string name="openUrl">Open webpage</string>
@@ -124,7 +124,7 @@
     <string name="pinnedFolders">Pinned folders</string>
     <string name="pin">Pin to navigation drawer</string>
     <string name="unpin">Unpin from navigation drawer</string>
-    <string name="iconFromFile">Icon from file...</string>
+    <string name="iconFromFile">Icon from file…</string>
     <string name="fileType">File type</string>
     <string name="allFiles">All files</string>
     <string name="fileContainsNoIcons">This file doesn\'t contain any icon.</string>
@@ -145,4 +145,7 @@
     <string name="originalLocation">Original location: %s</string>
     <string name="restore">Restore</string>
     <string name="deletionDate">Deletion date: %s</string>
+    <string name="computingCompressedSize">Compressed size: Computing…</string>
+    <string name="computingTarget">Target: Computing…</string>
+    <string name="computingLastModified">Last modified: Computing…</string>
 </resources>

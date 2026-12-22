@@ -4,6 +4,7 @@ import io.github.gustavlindberg99.files.file.Archive
 import io.github.gustavlindberg99.files.utils.WithCloseable
 import io.github.gustavlindberg99.files.utils.inputStreamWithCloseable
 import io.github.gustavlindberg99.files.utils.tryUse
+import kotlinx.parcelize.Parcelize
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.archivers.tar.TarFile
@@ -21,11 +22,12 @@ import java.nio.file.attribute.FileTime
  *
  * @throws IOException if parsing the TAR file failed.
  */
+@Parcelize
 class TarFileSystem(
     private val _archive: Archive
 ) : ArchiveFileSystem<TarArchiveOutputStream>(_archive) {
-    public override fun inputStreamFromPath(relativePath: String): InputStream {
-        this.entryFromPath(relativePath).tryUse { (entry, tarFile) ->
+    public override suspend fun inputStreamFromPath(relativePath: String): InputStream {
+        this.entryFromPath(relativePath).tryUse { [entry, tarFile] ->
             if (entry == null) {
                 throw FileNotFoundException("File not found in archive: $relativePath")
             }
@@ -33,7 +35,7 @@ class TarFileSystem(
         }
     }
 
-    public override fun fileIsDirectory(relativePath: String): Boolean {
+    public override suspend fun fileIsDirectory(relativePath: String): Boolean {
         this.tarFile().use { tarFile ->
             val entry = tarFile.entries.toList().find { parseEntryPath(it.name) == relativePath }
             if (entry == null) {
@@ -45,21 +47,21 @@ class TarFileSystem(
         }
     }
 
-    public override fun fileLastModified(relativePath: String): FileTime? {
+    public override suspend fun fileLastModified(relativePath: String): FileTime? {
         return this.entryFromPath(relativePath).use { it.value?.lastModifiedTime }
     }
 
-    public override fun fileSize(relativePath: String): Long {
+    public override suspend fun fileSize(relativePath: String): Long {
         return this.entryFromPath(relativePath).use { it.value?.realSize }
             ?: throw FileNotFoundException("File not found")
     }
 
-    public override fun compressedFileSize(path: String): Long {
+    public override suspend fun compressedFileSize(path: String): Long {
         return this.entryFromPath(path).use { it.value?.size }
             ?: throw FileNotFoundException("File not found")
     }
 
-    public override fun entryPaths(): Set<String> {
+    public override suspend fun entryPaths(): Set<String> {
         return this.tarFile().use { tarFile ->
             tarFile.entries.toList().map { parseEntryPath(it.name) }.toSet()
         }
@@ -69,7 +71,7 @@ class TarFileSystem(
         return TarArchiveOutputStream(FileOutputStream(file))
     }
 
-    protected override fun copyToOutputStream(
+    protected override suspend fun copyToOutputStream(
         outputStream: TarArchiveOutputStream,
         excludedPaths: Collection<String>
     ) {
@@ -114,7 +116,7 @@ class TarFileSystem(
      *
      * @return A [WithCloseable] with the entry and the corresponding [TarFile]. Must be closed by the caller.
      */
-    private fun entryFromPath(path: String): WithCloseable<TarArchiveEntry?, TarFile> {
+    private suspend fun entryFromPath(path: String): WithCloseable<TarArchiveEntry?, TarFile> {
         val tarFile = this.tarFile()
         val entry = tarFile.tryUse { tarFile ->
             tarFile.entries.toList().find { parseEntryPath(it.name) == path }
@@ -127,5 +129,5 @@ class TarFileSystem(
      *
      * @return The TarFile object. Must be closed by the caller.
      */
-    private fun tarFile() = TarFile(this._archive.fileObject())
+    private suspend fun tarFile() = TarFile(this._archive.fileObject())
 }

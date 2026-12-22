@@ -4,6 +4,7 @@ import io.github.gustavlindberg99.files.file.Archive
 import io.github.gustavlindberg99.files.utils.WithCloseable
 import io.github.gustavlindberg99.files.utils.inputStreamWithCloseable
 import io.github.gustavlindberg99.files.utils.tryUse
+import kotlinx.parcelize.Parcelize
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
@@ -20,11 +21,12 @@ import java.nio.file.attribute.FileTime
  *
  * @throws IOException if parsing the 7Z file failed.
  */
+@Parcelize
 class SevenZFileSystem(
     private val _archive: Archive
 ) : ArchiveFileSystem<SevenZOutputFile>(_archive) {
-    public override fun inputStreamFromPath(relativePath: String): InputStream {
-        this.entryFromPath(relativePath).tryUse { (entry, sevenZFile) ->
+    public override suspend fun inputStreamFromPath(relativePath: String): InputStream {
+        this.entryFromPath(relativePath).tryUse { [entry, sevenZFile] ->
             if (entry == null) {
                 throw FileNotFoundException("File not found in archive: $relativePath")
             }
@@ -32,7 +34,7 @@ class SevenZFileSystem(
         }
     }
 
-    public override fun fileIsDirectory(relativePath: String): Boolean {
+    public override suspend fun fileIsDirectory(relativePath: String): Boolean {
         this.sevenZFile().use { sevenZFile ->
             val entry = sevenZFile.entries.toList().find { parseEntryPath(it.name) == relativePath }
             if (entry == null) {
@@ -44,21 +46,21 @@ class SevenZFileSystem(
         }
     }
 
-    public override fun fileLastModified(relativePath: String): FileTime? {
+    public override suspend fun fileLastModified(relativePath: String): FileTime? {
         return this.entryFromPath(relativePath).use { it.value?.lastModifiedTime }
     }
 
-    public override fun fileSize(relativePath: String): Long {
+    public override suspend fun fileSize(relativePath: String): Long {
         return this.entryFromPath(relativePath).use { it.value?.size }
             ?: throw FileNotFoundException("File not found")
     }
 
-    public override fun compressedFileSize(path: String): Long? {
+    public override suspend fun compressedFileSize(path: String): Long? {
         // In 7Z files the compressed size is not well-defined since the 7Z format compresses multiple files together and not each file individually.
         return null
     }
 
-    public override fun entryPaths(): Set<String> {
+    public override suspend fun entryPaths(): Set<String> {
         return this.sevenZFile().use { sevenZFile ->
             sevenZFile.entries.toList().map { parseEntryPath(it.name) }.toSet()
         }
@@ -68,7 +70,7 @@ class SevenZFileSystem(
         return SevenZOutputFile(file)
     }
 
-    protected override fun copyToOutputStream(
+    protected override suspend fun copyToOutputStream(
         outputStream: SevenZOutputFile,
         excludedPaths: Collection<String>
     ) {
@@ -115,7 +117,7 @@ class SevenZFileSystem(
      *
      * @return A [WithCloseable] with the entry and the corresponding [SevenZFile]. Must be closed by the caller.
      */
-    private fun entryFromPath(path: String): WithCloseable<SevenZArchiveEntry?, SevenZFile> {
+    private suspend fun entryFromPath(path: String): WithCloseable<SevenZArchiveEntry?, SevenZFile> {
         val sevenZFile = this.sevenZFile()
         val entry = sevenZFile.tryUse {
             sevenZFile.entries.toList().find { parseEntryPath(it.name) == path }
@@ -128,5 +130,5 @@ class SevenZFileSystem(
      *
      * @return The SevenZFile object. Must be closed by the caller.
      */
-    private fun sevenZFile() = SevenZFile.Builder().setFile(this._archive.fileObject()).get()
+    private suspend fun sevenZFile() = SevenZFile.Builder().setFile(this._archive.fileObject()).get()
 }

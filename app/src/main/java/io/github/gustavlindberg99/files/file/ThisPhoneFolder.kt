@@ -6,6 +6,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import io.github.gustavlindberg99.files.activity.App
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.filesystem.LocalFileSystem
+import kotlinx.parcelize.Parcelize
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.attribute.FileTime
@@ -13,6 +14,7 @@ import java.nio.file.attribute.FileTime
 /**
  * Represents the This Phone folder.
  */
+@Parcelize
 object ThisPhoneFolder : Folder {
     public override fun equals(other: Any?): Boolean {
         return other is ThisPhoneFolder
@@ -50,7 +52,7 @@ object ThisPhoneFolder : Folder {
         return false
     }
 
-    public override fun files(): Collection<FileOrFolder> {
+    public override suspend fun files(): Collection<FileOrFolder> {
         return LocalFileSystem
             .sdCardPaths()
             .map { Drive(LocalFileSystem, it.removePrefix("/")) }
@@ -75,7 +77,7 @@ object ThisPhoneFolder : Folder {
         return null
     }
 
-    public override fun lastModified(): FileTime? {
+    public override suspend fun lastModified(): FileTime? {
         return null
     }
 
@@ -84,10 +86,6 @@ object ThisPhoneFolder : Folder {
     }
 
     public override fun deletionDate(): FileTime? {
-        return null
-    }
-
-    public override fun drive(): Drive? {
         return null
     }
 

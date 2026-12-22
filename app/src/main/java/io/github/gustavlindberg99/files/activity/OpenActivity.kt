@@ -6,6 +6,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import com.github.gustavlindberg99.androidsuspendutils.launch
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.file.Directory
 import io.github.gustavlindberg99.files.file.FileOrFolder
@@ -41,22 +43,28 @@ class OpenActivity : BrowseActivity() {
                 val intent: Intent? = it.data
                 val absolutePath: String? = intent?.getStringExtra(SELECTED_FILE_PATH)
                 if (absolutePath != null) {
-                    val selectedFile = FileOrFolder.fromPath(absolutePath)
-                    val allowSelectingDirectories: Boolean =
-                        intent.getBooleanExtra(ALLOW_SELECTING_DIRECTORIES, false)
-                    if (selectedFile == null) {
-                        Toast.makeText(
-                            activity,
-                            activity.getString(R.string.fileDoesNotExist, absolutePath),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                    else if (!allowSelectingDirectories && selectedFile is Directory) {
-                        Toast.makeText(activity, R.string.cannotSelectDirectory, Toast.LENGTH_LONG)
-                            .show()
-                    }
-                    else {
-                        callback(selectedFile)
+                    activity.lifecycleScope.launch {
+                        val selectedFile = FileOrFolder.fromPath(absolutePath)
+                        val allowSelectingDirectories: Boolean =
+                            intent.getBooleanExtra(ALLOW_SELECTING_DIRECTORIES, false)
+                        if (selectedFile == null) {
+                            Toast.makeText(
+                                activity,
+                                activity.getString(R.string.fileDoesNotExist, absolutePath),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        else if (!allowSelectingDirectories && selectedFile is Directory) {
+                            Toast.makeText(
+                                activity,
+                                R.string.cannotSelectDirectory,
+                                Toast.LENGTH_LONG
+                            )
+                                .show()
+                        }
+                        else {
+                            callback(selectedFile)
+                        }
                     }
                 }
             }

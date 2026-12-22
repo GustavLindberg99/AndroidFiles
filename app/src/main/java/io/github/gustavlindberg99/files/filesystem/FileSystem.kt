@@ -1,5 +1,6 @@
 package io.github.gustavlindberg99.files.filesystem
 
+import android.os.Parcelable
 import io.github.gustavlindberg99.files.activity.App
 import io.github.gustavlindberg99.files.file.Archive
 import io.github.gustavlindberg99.files.file.Directory
@@ -17,7 +18,7 @@ import java.nio.file.attribute.FileTime
 /**
  * A file system.
  */
-abstract class FileSystem {
+abstract class FileSystem : Parcelable {
     public abstract override fun equals(other: Any?): Boolean
     public abstract override fun hashCode(): Int
     public abstract override fun toString(): String
@@ -45,7 +46,7 @@ abstract class FileSystem {
      *
      * @throws java.io.IOException if opening the file failed.
      */
-    public abstract fun inputStreamFromPath(relativePath: String): InputStream
+    public abstract suspend fun inputStreamFromPath(relativePath: String): InputStream
 
     /**
      * Gets the [java.io.File] object corresponding to the given file.
@@ -56,7 +57,7 @@ abstract class FileSystem {
      *
      * @throws java.io.IOException if opening the file failed.
      */
-    public abstract fun fileObjectFromPath(relativePath: String): File
+    public abstract suspend fun fileObjectFromPath(relativePath: String): File
 
     /**
      * Gets all files and folders in the given directory.
@@ -65,7 +66,7 @@ abstract class FileSystem {
      *
      * @return All the files or folders contained in the parent folder, or null if the given path does not correspond to a directory (if it's an archive this function returns null).
      */
-    public abstract fun filesInDirectory(directoryPath: String): Collection<FileOrFolder>
+    public abstract suspend fun filesInDirectory(directoryPath: String): Collection<FileOrFolder>
 
     /**
      * Gets the parent folder of the file at the given path.
@@ -83,7 +84,7 @@ abstract class FileSystem {
      *
      * @return True if the file exists, false if it doesn't.
      */
-    public abstract fun fileExists(relativePath: String): Boolean
+    public abstract suspend fun fileExists(relativePath: String): Boolean
 
     /**
      * Checks if the given file is a directory.
@@ -92,7 +93,7 @@ abstract class FileSystem {
      *
      * @return True if the file is a directory, false if it doesn't.
      */
-    public abstract fun fileIsDirectory(relativePath: String): Boolean
+    public abstract suspend fun fileIsDirectory(relativePath: String): Boolean
 
     /**
      * Gets the last modified date of the given file.
@@ -101,7 +102,7 @@ abstract class FileSystem {
      *
      * @return The last modified date of this file, or null if it's unavailable.
      */
-    public abstract fun fileLastModified(relativePath: String): FileTime?
+    public abstract suspend fun fileLastModified(relativePath: String): FileTime?
 
     /**
      * Gets the size of the given file.
@@ -112,7 +113,7 @@ abstract class FileSystem {
      *
      * @throws java.io.IOException if getting the size failed.
      */
-    public abstract fun fileSize(relativePath: String): Long
+    public abstract suspend fun fileSize(relativePath: String): Long
 
     /**
      * Overwrites the files at the given path with the contents of the given input streams. If the files or its parent directories don't exist, creates the files and all the necessary parent directories.
@@ -159,27 +160,52 @@ abstract class FileSystem {
      *
      * @return The file or folder, or null if it doesn't exist or if it would be on another file system.
      */
-    public open fun fileFromPath(relativePath: String): FileOrFolder? {
-        if (!this.fileExists(relativePath)) {
+    public open suspend fun fileFromPath(relativePath: String): FileOrFolder? {
+        return this.fileFromPath(
+            relativePath,
+            { this.fileExists(it) },
+            { this.fileIsDirectory(it) },
+            { this.fileSize(it) }
+        )
+    }
+
+    /**
+     * Gets a file or folder from a relative path.
+     *
+     * @param relativePath      The path of the file or folder relative to the file system's root, without a leading slash.
+     * @param fileExists        A callback returning if the file exists. May be suspend.
+     * @param fileIsDirectory   A callback returning if the file is a directory. May be suspend.
+     * @param fileSize          A callback returning the file's size. May be suspend.
+     *
+     * @return The file or folder, or null if it doesn't exist or if it would be on another file system.
+     */
+    protected inline fun fileFromPath(
+        relativePath: String,
+        fileExists: (String) -> Boolean,
+        fileIsDirectory: (String) -> Boolean,
+        fileSize: (String) -> Long
+    ): FileOrFolder? {
+        if (!fileExists(relativePath)) {
             return null
         }
-        else if (this.fileIsDirectory(relativePath)) {
+        else if (fileIsDirectory(relativePath)) {
             val trashFileSystem = this.trashFileSystem()
             if (trashFileSystem != null
                 && relativePath == this.getRelativePath(trashFileSystem.root().removeSuffix("/"))
             ) {
-                return Trash(trashFileSystem, "")
+                return Trash(trashFileSystem)
             }
             else {
                 return Directory(this, relativePath)
             }
         }
-        else when (relativePath.split(".").last().lowercase()) {
-            "lnk" -> return LnkFile(this, relativePath)
-            "ico" -> return IcoFile(this, relativePath)
-            "url" -> return UrlFile(this, relativePath)
-            "7z", "tar", "zip" -> return Archive(this, relativePath)
-            else -> return GeneralFile(this, relativePath)
+        val size = fileSize(relativePath)
+        when (relativePath.split(".").last().lowercase()) {
+            "lnk" -> return LnkFile(this, relativePath, size)
+            "ico" -> return IcoFile(this, relativePath, size)
+            "url" -> return UrlFile(this, relativePath, size)
+            "7z", "tar", "zip" -> return Archive(this, relativePath, size)
+            else -> return GeneralFile(this, relativePath, size)
         }
     }
 
@@ -223,7 +249,7 @@ abstract class FileSystem {
          *
          * @return The file system.
          */
-        public fun fromPath(absolutePath: String): FileSystem {
+        public suspend fun fromPath(absolutePath: String): FileSystem {
             val folders = absolutePath.split("/")
             val archiveExtensions = setOf(".7z", ".tar", ".zip")
 
@@ -254,7 +280,8 @@ abstract class FileSystem {
                 }
                 else {
                     // If it's an actual archive, return the archive's file system
-                    val archive = Archive(parentFileSystem, archiveRelativePath)
+                    val size = parentFileSystem.fileSize(archiveRelativePath)
+                    val archive = Archive(parentFileSystem, archiveRelativePath, size)
                     return archive.archiveFileSystem
                 }
             }

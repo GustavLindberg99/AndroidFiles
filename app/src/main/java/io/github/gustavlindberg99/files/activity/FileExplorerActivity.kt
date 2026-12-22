@@ -24,6 +24,7 @@ import androidx.core.view.setPadding
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.lifecycleScope
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.github.gustavlindberg99.androidsuspendutils.concurrentForEach
 import com.github.gustavlindberg99.androidsuspendutils.launch
 import com.github.gustavlindberg99.androidsuspendutils.showAsync
 import com.github.gustavlindberg99.androidsuspendutils.withContext
@@ -85,10 +86,12 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
 
         this._newMenuFileCreator = NewMenuFileCreator(this)
 
-        val savedHistory = savedInstanceState?.getStringArrayList(SAVED_HISTORY)
+        val savedHistory =
+            @Suppress("DEPRECATION")    // The new way of doing isn't available until API version 33
+            savedInstanceState?.getParcelableArrayList<Folder>(SAVED_HISTORY)
         if (savedHistory != null) {
             this._history.clear()
-            this._history.addAll(savedHistory.mapNotNull { FileOrFolder.fromPath(it) as? Folder })
+            this._history.addAll(savedHistory)
         }
 
         this._addressBar.setOnSelectedFolderChangedListener { folder: Folder? ->
@@ -138,8 +141,7 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
 
     public override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        val history = this._history.map { it.absolutePath() }
-        outState.putStringArrayList(SAVED_HISTORY, ArrayList(history))
+        outState.putParcelableArrayList(SAVED_HISTORY, ArrayList(this._history))
     }
 
     protected override fun onResume() {
@@ -216,9 +218,11 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
     /**
      * Updates the nav view so that it contains the current pinned folders.
      */
-    public fun updatePinnedFolders() {
+    public fun updatePinnedFolders() = this.lifecycleScope.launch {
         this._navLayout.removeAllViews()
-        for (pinnedFolder in Preferences.pinnedFolders) {
+        Preferences.pinnedFolders.concurrentForEach(this) { pinnedFolderPath ->
+            val pinnedFolder = FileOrFolder.fromPath(pinnedFolderPath) as? Folder
+                ?: return@concurrentForEach
             val view = TextView(this)
             view.text = pinnedFolder.name()
             view.setTextColor(this.getColor(R.color.textColor))
@@ -285,15 +289,25 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
      * Refreshes the current folder.
      */
     public fun refresh() {
-        val unrefreshedFolder = this.currentFolder()
-        val folder = FileOrFolder.fromPath(unrefreshedFolder.absolutePath()) as? Folder
-            ?: unrefreshedFolder
+        if (this._history.isEmpty()) {
+            return
+        }
 
-        // Set the address bar path
-        this._addressBar.setSelectedFolder(folder)
+        // Remove all views except the two first ones which are the empty folder and error views
+        this._fileList.removeViews(2, this.fileViews().size)
+
+        // Keep the old views because inflating new views is slow. When they will get used again, their file will be set to a new value.
+        this._hiddenFileViews += this.fileViews()
 
         this._job?.cancel()
         this._job = this.lifecycleScope.launch {
+            val unrefreshedFolder = this.currentFolder()
+            val folder = FileOrFolder.fromPath(unrefreshedFolder.absolutePath()) as? Folder
+                ?: unrefreshedFolder
+
+            // Set the address bar path
+            this._addressBar.setSelectedFolder(folder)
+
             // List the files and create the views on a separate thread because this might be slow
             val viewsToAdd = try {
                 this.viewsInFolder(folder)
@@ -301,12 +315,6 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
             catch (_: IOException) {
                 null
             }
-
-            // Remove all views except the two first ones which are the empty folder and error views
-            this._fileList.removeViews(2, this.fileViews().size)
-
-            // Keep the old views because inflating new views is slow. When they will get used again, their file will be set to a new value.
-            this._hiddenFileViews += this.fileViews()
 
             // Add the new views
             if (viewsToAdd == null) {
@@ -348,7 +356,7 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
      *
      * @return True if the file or folder should be shown, false otherwise.
      */
-    protected abstract fun fileShouldBeShown(file: FileOrFolder): Boolean
+    protected abstract suspend fun fileShouldBeShown(file: FileOrFolder): Boolean
 
     /**
      * Gets the file views that should be displayed when opening a given folder.
@@ -466,7 +474,11 @@ abstract class FileExplorerActivity(private val _layoutResId: Int) : AppCompatAc
      * @param x         The x-coordinate to show the context menu at relative to `fileView`.
      * @param y         The y-coordinate to show the context menu at relative to `fileView`.
      */
-    private fun showContextMenuIfNeeded(fileView: FileView, x: Float, y: Float) {
+    private fun showContextMenuIfNeeded(
+        fileView: FileView,
+        x: Float,
+        y: Float
+    ) = this.lifecycleScope.launch {
         val file = fileView.file
         val showContextMenu =
             // If it's dropped onto itself, check if it's left the initial view. If it hasn't, it's a regular long click in which case show the context menu, otherwise do nothing.

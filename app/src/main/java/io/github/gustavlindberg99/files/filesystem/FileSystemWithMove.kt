@@ -10,5 +10,5 @@ abstract class FileSystemWithMove : FileSystem() {
      * @param originalRelativePath      The path of the original file, relative to the file system's root.
      * @param destinationRelativePath   The path of the destination file, relative to the file system's root.
      */
-    public abstract fun moveFile(originalRelativePath: String, destinationRelativePath: String)
+    public abstract suspend fun moveFile(originalRelativePath: String, destinationRelativePath: String)
 }

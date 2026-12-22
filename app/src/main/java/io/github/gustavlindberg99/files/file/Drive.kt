@@ -8,6 +8,7 @@ import io.github.gustavlindberg99.files.activity.App
 import io.github.gustavlindberg99.files.R
 import io.github.gustavlindberg99.files.filesystem.FileSystem
 import io.github.gustavlindberg99.files.filesystem.LocalFileSystem
+import kotlinx.parcelize.Parcelize
 import java.io.IOException
 
 /**
@@ -16,9 +17,10 @@ import java.io.IOException
  * @param fileSystem    The file system that this directory is in.
  * @param _relativePath The path of this directory relative to the root of the file system.
  */
+@Parcelize
 class Drive(
-    fileSystem: FileSystem,
-    private val _relativePath: String
+    public override val fileSystem: FileSystem,
+    protected override val _relativePath: String
 ) : Directory(fileSystem, _relativePath) {
     public override fun name(): String {
         if (this.isInternalStorage()) {

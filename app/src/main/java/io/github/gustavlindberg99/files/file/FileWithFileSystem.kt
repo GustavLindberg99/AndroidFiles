@@ -13,8 +13,8 @@ import java.nio.file.attribute.FileTime
  * @param _relativePath The path of this file relative to the root of the file system.
  */
 abstract class FileWithFileSystem(
-    public val fileSystem: FileSystem,
-    private val _relativePath: String
+    public open val fileSystem: FileSystem,
+    protected open val _relativePath: String
 ) : FileOrFolder {
     public override fun equals(other: Any?): Boolean {
         return other is FileWithFileSystem && this.absolutePath() == other.absolutePath()
@@ -46,13 +46,14 @@ abstract class FileWithFileSystem(
         return this.fileSystem.parentFolder(this._relativePath)
     }
 
-    public override fun lastModified(): FileTime? {
+    public override suspend fun lastModified(): FileTime? {
         return this.fileSystem.fileLastModified(this._relativePath)
     }
 
     public override fun originalLocation(): String? {
-        if (this.fileSystem is TrashFileSystem) {
-            return this.fileSystem.originalLocationFromPath(this._relativePath)
+        val fileSystem = this.fileSystem
+        if (fileSystem is TrashFileSystem) {
+            return fileSystem.originalLocationFromPath(this._relativePath)
         }
         else {
             return null
@@ -60,17 +61,13 @@ abstract class FileWithFileSystem(
     }
 
     public override fun deletionDate(): FileTime? {
-        if (this.fileSystem is TrashFileSystem) {
-            return this.fileSystem.deletionDateFromPath(this._relativePath)
+        val fileSystem = this.fileSystem
+        if (fileSystem is TrashFileSystem) {
+            return fileSystem.deletionDateFromPath(this._relativePath)
         }
         else {
             return null
         }
-    }
-
-    public override fun drive(): Drive? {
-        val parentFolder = this.parentFolder()
-        return parentFolder?.drive()
     }
 
     public override suspend fun delete() {
@@ -93,14 +90,15 @@ abstract class FileWithFileSystem(
         }
 
         val destinationFileSystem = FileSystem.fromPath(absoluteDestinationPath)
+        val fileSystem = this.fileSystem
         if (destinationFileSystem is TrashFileSystem) {
             // If the destination file system is a trash, move the file to the trash
             destinationFileSystem.moveToTrash(this)
         }
-        else if (this.fileSystem is FileSystemWithMove && this.fileSystem == destinationFileSystem) {
+        else if (fileSystem is FileSystemWithMove && fileSystem == destinationFileSystem) {
             // If we're moving within the same file system and that file system supports moves, use the file system's move function for performance reasons
-            val relativeDestinationPath = this.fileSystem.getRelativePath(absoluteDestinationPath)
-            this.fileSystem.moveFile(this._relativePath, relativeDestinationPath)
+            val relativeDestinationPath = fileSystem.getRelativePath(absoluteDestinationPath)
+            fileSystem.moveFile(this._relativePath, relativeDestinationPath)
         }
         else {
             // Otherwise, fall back to copying and deleting

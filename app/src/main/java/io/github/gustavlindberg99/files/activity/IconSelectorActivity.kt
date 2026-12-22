@@ -12,13 +12,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.flexbox.FlexboxLayout
 import io.github.gustavlindberg99.files.R
-import io.github.gustavlindberg99.files.file.FileOrFolder
 import io.github.gustavlindberg99.files.preferences.Icon
-import io.github.gustavlindberg99.files.preferences.Icon.Companion.getIconExtra
-import io.github.gustavlindberg99.files.preferences.Icon.Companion.putExtra
 import java.nio.file.Paths
 import androidx.core.view.isEmpty
-import io.github.gustavlindberg99.files.file.Directory
 
 /**
  * An activity to select an icon.
@@ -41,7 +37,9 @@ class IconSelectorActivity : AppCompatActivity() {
             callback: (Icon) -> Unit
         ): ActivityResultLauncher<Intent> = activity.registerForActivityResult(
             ActivityResultContracts.StartActivityForResult(), {
-                val icon = it.data?.getIconExtra(SELECTED_ICON)
+                val icon =
+                    @Suppress("DEPRECATION")    // The new way of doing isn't available until API version 33
+                    it.data?.getParcelableExtra<Icon>(SELECTED_ICON)
                 if (icon != null) {
                     callback(icon)
                 }
@@ -64,10 +62,7 @@ class IconSelectorActivity : AppCompatActivity() {
                 if (relativePathRoot == null) file.absolutePath()
                 else Paths.get(relativePathRoot).relativize(Paths.get(file.absolutePath()))
                     .toString()
-            val workingDirectory =
-                if (relativePathRoot == null) null
-                else FileOrFolder.fromPath(relativePathRoot) as? Directory
-            displayIcons(listOf(Icon("$path,0", workingDirectory)))
+            displayIcons(listOf(Icon("$path,0", relativePathRoot)))
         })
         val iconGroupSelector: RadioGroup =
             this.findViewById(R.id.IconSelectorActivity_iconGroupSelector)

@@ -1,5 +1,8 @@
 package io.github.gustavlindberg99.files.mock
 
+import android.os.Parcel
+import android.os.Parcelable
+import io.github.gustavlindberg99.files.activity.App
 import io.github.gustavlindberg99.files.file.Directory
 import io.github.gustavlindberg99.files.file.FileOrFolder
 import io.github.gustavlindberg99.files.file.Folder
@@ -15,16 +18,32 @@ import java.util.concurrent.TimeUnit
 class MockFileSystem : FileSystemWithMove() {
     companion object {
         public const val TRASH_NAME = "trash"
+
+        @JvmField
+        val CREATOR = object : Parcelable.Creator<MockFileSystem> {
+            override fun createFromParcel(source: Parcel?): MockFileSystem {
+                return App.rootFileSystem as MockFileSystem
+            }
+
+            override fun newArray(size: Int): Array<out MockFileSystem?> {
+                return arrayOfNulls(size)
+            }
+        }
     }
 
     public val mockedLastModified: FileTime = FileTime.from(10, TimeUnit.MILLISECONDS)
 
-    private val _files = mutableMapOf<String, File?>(
-        "archive.7z" to null,
-        "archive.tar" to null,
-        "archive.zip" to null,
-        "example.com.url" to null,
-        "misleading.zip/-file in folder.txt" to null
+    private val _files = mutableMapOf<String, File>(
+        "archive.7z" to File(this.javaClass.classLoader!!.getResource("archive.7z").toURI()),
+        "archive.tar" to File(this.javaClass.classLoader!!.getResource("archive.tar").toURI()),
+        "archive.zip" to File(this.javaClass.classLoader!!.getResource("archive.zip").toURI()),
+        "example.com.url" to File(
+            this.javaClass.classLoader!!.getResource("example.com.url").toURI()
+        ),
+        "misleading.zip/-file in folder.txt" to File(
+            this.javaClass.classLoader!!.getResource("-file in folder.txt").toURI()
+        ),
+        "shortcut.lnk" to File(this.javaClass.classLoader!!.getResource("shortcut.lnk").toURI())
     )
 
     private val _emptyDirectories = mutableSetOf<String>(TRASH_NAME)
@@ -49,23 +68,18 @@ class MockFileSystem : FileSystemWithMove() {
         return true
     }
 
-    public override fun inputStreamFromPath(relativePath: String): InputStream {
+    public override suspend fun inputStreamFromPath(relativePath: String): InputStream {
         return this._files[relativePath]?.inputStream()
-            ?: this.javaClass.classLoader!!.getResourceAsStream(relativePath.split("/").last())
+            ?: throw FileNotFoundException("Mocked file $relativePath not found")
     }
 
-    public override fun fileObjectFromPath(relativePath: String): File {
-        return this._files[relativePath] ?: File(
-            this.javaClass.classLoader!!
-                .getResource(relativePath.split("/").last())
-                .toURI()
-        )
+    public override suspend fun fileObjectFromPath(relativePath: String): File {
+        return this._files[relativePath]
+            ?: throw FileNotFoundException("Mocked file $relativePath not found")
     }
 
-    public override fun filesInDirectory(directoryPath: String): Collection<FileOrFolder> {
-        return this._files.keys
-            .filter { directoryPath == "" || it.startsWith("$directoryPath/") }
-            .map { it.removePrefix("$directoryPath/").split("/").first() }
+    public override suspend fun filesInDirectory(directoryPath: String): Collection<FileOrFolder> {
+        return this.fileNamesInDirectory(directoryPath)
             .mapNotNull { this.fileFromPath(if (directoryPath == "") it else "$directoryPath/$it") }
     }
 
@@ -77,20 +91,20 @@ class MockFileSystem : FileSystemWithMove() {
         return Directory(this, parentPath)
     }
 
-    public override fun fileExists(relativePath: String): Boolean {
+    public override suspend fun fileExists(relativePath: String): Boolean {
         return this._files.keys.any { it == relativePath || it.startsWith("$relativePath/") }
             || this._emptyDirectories.contains(relativePath)
     }
 
-    public override fun fileIsDirectory(relativePath: String): Boolean {
+    public override suspend fun fileIsDirectory(relativePath: String): Boolean {
         return this.fileExists(relativePath) && !this._files.contains(relativePath)
     }
 
-    public override fun fileLastModified(relativePath: String): FileTime {
+    public override suspend fun fileLastModified(relativePath: String): FileTime {
         return this.mockedLastModified
     }
 
-    public override fun fileSize(relativePath: String): Long {
+    public override suspend fun fileSize(relativePath: String): Long {
         return this.fileObjectFromPath(relativePath).length()
     }
 
@@ -128,10 +142,13 @@ class MockFileSystem : FileSystemWithMove() {
     }
 
     public override fun trashFileSystem(): TrashFileSystem {
-        return TrashFileSystem(this, TRASH_NAME)
+        return TrashFileSystem(this, TRASH_NAME, this.fileNamesInDirectory(TRASH_NAME))
     }
 
-    public override fun moveFile(originalRelativePath: String, destinationRelativePath: String) {
+    public override suspend fun moveFile(
+        originalRelativePath: String,
+        destinationRelativePath: String
+    ) {
         if (originalRelativePath == destinationRelativePath) {
             return
         }
@@ -151,7 +168,7 @@ class MockFileSystem : FileSystemWithMove() {
             if (destinationRelativePath in this._emptyDirectories) {
                 throw FileExistsException("Attempting to write to existing directory")
             }
-            this._files[destinationRelativePath] = this._files[originalRelativePath]
+            this._files[destinationRelativePath] = this._files[originalRelativePath]!!
             this._files.remove(originalRelativePath)
         }
         else if (originalRelativePath in this._emptyDirectories) {
@@ -164,5 +181,26 @@ class MockFileSystem : FileSystemWithMove() {
         else {
             throw FileNotFoundException("File $originalRelativePath does not exist")
         }
+    }
+
+    public override fun describeContents(): Int {
+        return 0
+    }
+
+    public override fun writeToParcel(dest: Parcel, flags: Int) {
+        // Do nothing, the framework keeps track of the type automatically
+    }
+
+    /**
+     * Gets the names of the files in the given directory.
+     *
+     * @param directoryPath The relative path to the directory.
+     *
+     * @return The names of the files.
+     */
+    private fun fileNamesInDirectory(directoryPath: String): Collection<String> {
+        return this._files.keys
+            .filter { directoryPath == "" || it.startsWith("$directoryPath/") }
+            .map { it.removePrefix("$directoryPath/").split("/").first() }
     }
 }

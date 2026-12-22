@@ -117,7 +117,7 @@
     <string name="fileAlreadyExists">Un fichier avec ce nom existe déjà.</string>
     <string name="fileName">Nom du fichier</string>
     <string name="save">Enregistrer</string>
-    <string name="saveAs">Enregistrer sous...</string>
+    <string name="saveAs">Enregistrer sous…</string>
     <string name="openArchive">Ouvrir l\'archive</string>
     <string name="openShortcut">Ouvrir la cible du raccourci</string>
     <string name="openUrl">Ouvrir la page web</string>
@@ -126,7 +126,7 @@
     <string name="pinnedFolders">Dossiers épinglés</string>
     <string name="pin">Épingler au panneau de navigation</string>
     <string name="unpin">Détacher du panneau de navigation</string>
-    <string name="iconFromFile">Icône d\'un fichier...</string>
+    <string name="iconFromFile">Icône d\'un fichier…</string>
     <string name="fileType">Type de fichier</string>
     <string name="allFiles">Tous fichiers</string>
     <string name="fileContainsNoIcons">Ce fichier ne contient aucune icône.</string>
@@ -147,4 +147,7 @@
     <string name="originalLocation">Emplacement d\'origine: %s</string>
     <string name="restore">Restaurer</string>
     <string name="deletionDate">Date de suppression: %s</string>
+    <string name="computingCompressedSize">Taille compressée: Calcul en cours…</string>
+    <string name="computingTarget">Cible: Calcul en cours…</string>
+    <string name="computingLastModified">Modifié le: Calcul en cours…</string>
 </resources>
