@@ -68,18 +68,18 @@ object LocalFileSystem : FileSystemWithMove() {
 
     public override suspend fun filesInDirectory(directoryPath: String): Collection<FileOrFolder> {
         return this.filesInDirectorySync(directoryPath)
+            .mapNotNull { this.fileFromPathSync(it.absolutePath.removePrefix("/")) }
     }
 
-    public fun filesInDirectorySync(directoryPath: String): Collection<FileOrFolder> {
+    public fun filesInDirectorySync(directoryPath: String): Array<File> {
         try {
             return this
                 .fileObjectFromPathSync(directoryPath)
                 .listFiles()
-                ?.mapNotNull { this.fileFromPathSync(it.absolutePath.removePrefix("/")) }
                 ?: throw IOException("Failed to open directory")
         }
         catch (_: IOException) {
-            return emptySet()
+            return emptyArray()
         }
     }
 
@@ -183,7 +183,7 @@ object LocalFileSystem : FileSystemWithMove() {
         return TrashFileSystem(
             this,
             relativeTrashPath,
-            this.filesInDirectorySync(relativeTrashPath).map { it.name() }
+            this.filesInDirectorySync(relativeTrashPath).map { it.name }
         )
     }
 
@@ -193,8 +193,10 @@ object LocalFileSystem : FileSystemWithMove() {
     ) {
         val original = Paths.get("/$originalRelativePath")
         val destination = Paths.get("/$destinationRelativePath")
-        destination.createParentDirectories()
-        original.moveTo(destination, overwrite = true)
+        withContext(Dispatchers.IO) {
+            destination.createParentDirectories()
+            original.moveTo(destination, overwrite = true)
+        }
     }
 
     /**
